@@ -3,155 +3,124 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mobistore - Gestion eBay</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#20283a}
-header{background:#111c32;color:white;padding:25px 6%;display:flex;justify-content:space-between;align-items:center}
-.logo{font-size:27px;font-weight:bold}
-.logo span{color:#55c7a1}
-header small{color:#c6d0df}
-.container{max-width:1150px;margin:30px auto;padding:0 18px}
-.welcome{background:linear-gradient(120deg,#172844,#284d70);color:white;padding:30px;border-radius:16px;margin-bottom:25px}
-.welcome h1{margin-top:0}
-.welcome p{color:#d5dfeb}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-bottom:25px}
-.card{background:white;border-radius:13px;padding:22px;box-shadow:0 3px 14px #1728440b}
-.card small{color:#748096}
-.number{font-size:27px;font-weight:bold;margin-top:12px}
-section.card{margin-bottom:22px}
-h2{font-size:20px;margin-top:0}
-input,select{width:100%;padding:12px;border:1px solid #dce1e9;border-radius:8px;margin:7px 0 15px;font-size:15px}
-label{font-size:13px;font-weight:bold;color:#45516a}
-button{border:0;border-radius:8px;padding:12px 18px;background:#172844;color:white;font-weight:bold;cursor:pointer}
-button:hover{opacity:.88}
-.result{background:#eaf8f2;padding:18px;border-radius:10px;margin-top:15px}
-.price{font-size:32px;font-weight:bold;color:#087c58}
-.muted{color:#788397;font-size:13px;line-height:1.6}
-table{width:100%;border-collapse:collapse}
-td,th{text-align:left;padding:12px;border-bottom:1px solid #edf0f4;font-size:14px}
-th{color:#788397}
-.status{color:#a46b10;background:#fff3d8;padding:5px 9px;border-radius:20px;font-size:12px}
-footer{text-align:center;color:#8a93a3;padding:25px}
-@media(max-width:600px){header{padding:18px;flex-direction:column;gap:8px;align-items:flex-start}.container{margin:18px auto}.welcome{padding:22px}td,th{padding:8px;font-size:12px}}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5fa;color:#172033}
+header{background:#101d35;color:white;padding:25px 6%;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:26px}
+header span{color:#9db7df;font-size:13px}
+main{max-width:1100px;margin:30px auto;padding:0 18px}
+.hero{background:linear-gradient(120deg,#1769d2,#173c78);color:white;padding:30px;border-radius:16px;margin-bottom:22px}
+.hero h2{margin-top:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:22px}
+.stat,.panel{background:white;border-radius:13px;padding:20px;box-shadow:0 3px 14px #1720330b}
+.stat small{color:#758198}
+.stat strong{display:block;font-size:25px;margin-top:9px}
+.panel{margin-bottom:22px}
+.panel h2{margin-top:0;font-size:20px}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+label{display:block;font-size:13px;font-weight:bold;margin-bottom:7px}
+input,select{width:100%;padding:12px;border:1px solid #d8deea;border-radius:8px;font-size:15px;background:white}
+button{border:0;border-radius:8px;padding:13px 18px;background:#1769d2;color:white;font-weight:bold;cursor:pointer;margin-top:15px}
+button:hover{background:#1054ad}
+.result{background:#edf5ff;border:1px solid #c9def9;padding:18px;border-radius:10px;margin-top:18px}
+.price{font-size:34px;font-weight:bold;color:#1769d2;margin:8px 0}
+.line{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e8edf5;gap:12px}
+.note{font-size:12px;color:#778198;line-height:1.6}
+footer{text-align:center;color:#8a94a7;padding:25px;font-size:12px}
 </style>
 </head>
 <body>
 <header>
- <div class="logo">MOBI<span>STORE</span></div>
- <small>Gestion intelligente de votre boutique eBay</small>
+<h1>Mobistore</h1>
+<span>Gestion intelligente de votre boutique eBay</span>
 </header>
+<main>
+<section class="hero">
+<h2>Bienvenue sur Mobistore 👋</h2>
+<p>Votre espace de gestion pour développer votre boutique d'accessoires téléphoniques.</p>
+<p>Objectif : produits recherchés, annonces professionnelles et marges maîtrisées.</p>
+</section>
 
-<div class="container">
- <div class="welcome">
-  <h1>Bienvenue sur Mobistore 👋</h1>
-  <p>Votre espace de gestion pour développer votre boutique d'accessoires téléphoniques.</p>
-  <p>Objectif : des produits recherchés, des annonces professionnelles et des marges maîtrisées.</p>
- </div>
+<section class="stats">
+<div class="stat"><small>Produits analysés</small><strong>0</strong></div>
+<div class="stat"><small>Annonces préparées</small><strong>0</strong></div>
+<div class="stat"><small>Ventes réalisées</small><strong>0 €</strong></div>
+<div class="stat"><small>Marge cible</small><strong>20 à 30 %</strong></div>
+</section>
 
- <div class="grid">
-  <div class="card"><small>Produits suivis</small><div class="number" id="count">0</div></div>
-  <div class="card"><small>Annonces préparées</small><div class="number">0</div></div>
-  <div class="card"><small>Ventes réalisées</small><div class="number">0 €</div></div>
-  <div class="card"><small>Marge cible</small><div class="number">25 à 33 %</div></div>
- </div>
-
- <section class="card">
-  <h2>🧮 Calculateur de prix de vente</h2>
-  <p class="muted">Calculez un prix avec livraison gratuite affichée, frais eBay, publicité et marge souhaitée.</p>
-  <label>Prix d'achat fournisseur (€)</label>
-  <input id="cost" type="number" step="0.01" placeholder="Exemple : 12">
-  <label>Livraison et emballage à votre charge (€)</label>
-  <input id="shipping" type="number" step="0.01" value="0">
-  <label>Frais eBay estimés (%)</label>
-  <input id="fees" type="number" step="0.1" value="12">
-  <label>Publicité eBay (%)</label>
-  <input id="ads" type="number" step="0.1" value="5">
-  <label>Marge nette souhaitée (%)</label>
-  <select id="margin">
-   <option value="25">25 %</option>
-   <option value="30" selected>30 %</option>
-   <option value="33">33 %</option>
-  </select>
-  <button onclick="calculate()">Calculer mon prix</button>
-  <div id="result" class="result" style="display:none">
-   <small>Prix de vente conseillé</small>
-   <div class="price" id="selling"></div>
-   <p id="details" class="muted"></p>
-  </div>
- </section>
-
- <section class="card">
-  <h2>📦 Ajouter un produit à étudier</h2>
-  <p class="muted">Enregistrez les produits repérés sur Amazon ou chez vos fournisseurs pour préparer vos futures annonces.</p>
-  <label>Nom du produit</label>
-  <input id="product" placeholder="Ex : Coque iPhone 17 Pro Max">
-  <label>Lien du produit (facultatif)</label>
-  <input id="link" placeholder="https://...">
-  <label>Prix fournisseur (€)</label>
-  <input id="supplier" type="number" step="0.01" placeholder="Ex : 4.50">
-  <button onclick="addProduct()">Ajouter le produit</button>
- </section>
-
- <section class="card">
-  <h2>📋 Mes produits</h2>
-  <div style="overflow-x:auto">
-   <table>
-    <thead><tr><th>Produit</th><th>Coût fournisseur</th><th>État</th></tr></thead>
-    <tbody id="products"><tr><td colspan="3" class="muted">Aucun produit enregistré pour le moment.</td></tr></tbody>
-   </table>
-  </div>
- </section>
-
- <section class="card">
-  <h2>🤖 Automatisation Mobistore</h2>
-  <p class="muted">Les prochaines étapes permettront de connecter les sources de produits, d'analyser la demande, de préparer les annonces et de relier votre boutique eBay.</p>
-  <p><span class="status">Connexion eBay à configurer</span></p>
-  <p><span class="status">Analyse automatique à développer</span></p>
-  <p><span class="status">Publication automatique à configurer</span></p>
- </section>
+<section class="panel">
+<h2>🧮 Calculateur de prix de vente</h2>
+<p class="note">Indique le prix réel payé à ton fournisseur, livraison comprise. Si la livraison est gratuite, laisse 0 € de frais supplémentaires.</p>
+<div class="formgrid">
+<div>
+<label>Prix du produit chez le fournisseur (€)</label>
+<input id="achat" type="number" min="0" step="0.01" value="12">
 </div>
+<div>
+<label>Livraison et emballage à ta charge (€)</label>
+<input id="livraison" type="number" min="0" step="0.01" value="0">
+</div>
+<div>
+<label>Frais eBay estimés (%)</label>
+<input id="ebay" type="number" min="0" max="100" step="0.1" value="12">
+</div>
+<div>
+<label>Publicité eBay (%)</label>
+<input id="pub" type="number" min="0" max="100" step="0.1" value="5">
+</div>
+<div>
+<label>Marge nette souhaitée (%)</label>
+<select id="marge">
+<option value="20">20 %</option>
+<option value="25" selected>25 %</option>
+<option value="30">30 %</option>
+</select>
+</div>
+</div>
+<button onclick="calculer()">Calculer mon prix de vente</button>
+<div class="result" id="resultat" aria-live="polite">
+Entre tes coûts puis clique sur « Calculer ».
+</div>
+<p class="note">Le taux eBay est modifiable : vérifie les frais réels de ta catégorie et les conditions de ta publicité. Ce calcul est une estimation avant éventuels impôts, TVA et autres charges non renseignées.</p>
+</section>
 
-<footer>© 2026 Mobistore · Votre outil de gestion eBay</footer>
-
+<section class="panel">
+<h2>📦 Préparation des annonces</h2>
+<p>Cette rubrique accueillera les produits sélectionnés, leurs titres, descriptions, photos et prix de vente.</p>
+<p class="note">La recherche automatique sur Amazon et la publication eBay nécessitent ensuite une connexion technique aux services concernés. Rien n'est publié automatiquement pour le moment.</p>
+</section>
+</main>
+<footer>© 2026 Mobistore — Gestion de boutique eBay</footer>
 <script>
-function calculate(){
- const cost=Number(document.getElementById('cost').value);
- const shipping=Number(document.getElementById('shipping').value)||0;
- const fees=Number(document.getElementById('fees').value)/100;
- const ads=Number(document.getElementById('ads').value)/100;
- const margin=Number(document.getElementById('margin').value)/100;
- const result=document.getElementById('result');
- if(cost<=0){alert("Indiquez un prix d'achat valide.");return}
- if(fees<0||ads<0||fees+ads+margin>=1){alert("Vérifiez les pourcentages.");return}
- const base=cost+shipping;
- const minimum=base/(1-fees-ads-margin);
- const price=Math.ceil((minimum-0.99)*100)/100+0.99;
- const profit=price*(1-fees-ads)-base;
- document.getElementById('selling').textContent=price.toFixed(2).replace('.',',')+" €";
- document.getElementById('details').textContent=
- "Coût total : "+base.toFixed(2)+" € · Bénéfice estimé : "+profit.toFixed(2)+" € · Marge estimée : "+(profit/price*100).toFixed(1)+" %. Frais estimés à vérifier dans votre compte eBay.";
- result.style.display="block";
+function calculer(){
+ const achat=Number(document.getElementById('achat').value);
+ const livraison=Number(document.getElementById('livraison').value);
+ const ebay=Number(document.getElementById('ebay').value)/100;
+ const pub=Number(document.getElementById('pub').value)/100;
+ const marge=Number(document.getElementById('marge').value)/100;
+ const out=document.getElementById('resultat');
+ if(!Number.isFinite(achat+livraison+ebay+pub+marge)||achat<0||livraison<0||ebay<0||pub<0||ebay+pub+marge>=1){
+ out.textContent="Vérifie les montants et les pourcentages.";
+ return;
+ }
+ const cout=achat+livraison;
+ const minimum=cout/(1-ebay-pub-marge);
+ const prix=Math.ceil((minimum-0.99)/1)*1+0.99;
+ const fraisEbay=prix*ebay;
+ const fraisPub=prix*pub;
+ const benefice=prix-cout-fraisEbay-fraisPub;
+ const margeReelle=benefice/prix*100;
+ out.innerHTML='<div>Prix de vente conseillé</div><div class="price">'+prix.toFixed(2).replace('.',',')+' €</div>'+
+ '<div class="line"><span>Coût fournisseur et livraison</span><strong>'+cout.toFixed(2)+' €</strong></div>'+
+ '<div class="line"><span>Frais eBay estimés</span><strong>'+fraisEbay.toFixed(2)+' €</strong></div>'+
+ '<div class="line"><span>Publicité estimée</span><strong>'+fraisPub.toFixed(2)+' €</strong></div>'+
+ '<div class="line"><span>Bénéfice estimé</span><strong>'+benefice.toFixed(2)+' €</strong></div>'+
+ '<div class="line"><span>Marge estimée</span><strong>'+margeReelle.toFixed(2)+' %</strong></div>';
 }
-let products=[];
-function addProduct(){
- const name=document.getElementById('product').value.trim();
- const link=document.getElementById('link').value.trim();
- const price=Number(document.getElementById('supplier').value);
- if(!name||price<=0){alert("Indiquez le nom du produit et son prix fournisseur.");return}
- products.push({name,link,price});
- document.getElementById('count').textContent=products.length;
- document.getElementById('products').innerHTML=products.map(p=>
- "<tr><td>"+escapeHTML(p.name)+(p.link?"<br><a href='"+escapeHTML(p.link)+"' target='_blank' rel='noopener'>Voir le lien</a>":"")+"</td><td>"+p.price.toFixed(2)+" €</td><td><span class='status'>À étudier</span></td></tr>"
- ).join("");
- document.getElementById('product').value="";
- document.getElementById('link').value="";
- document.getElementById('supplier').value="";
-}
-function escapeHTML(s){
- return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
+calculer();
 </script>
 </body>
 </html>
