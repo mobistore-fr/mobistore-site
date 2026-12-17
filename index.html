@@ -2,119 +2,156 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mobistore - Gestion intelligente eBay</title>
-  <meta name="description" content="Mobistore, outil de gestion et d'automatisation des annonces eBay.">
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f5f7fb;
-      color: #172033;
-      line-height: 1.7;
-    }
-    header {
-      background: #101827;
-      color: white;
-      padding: 45px 20px;
-      text-align: center;
-    }
-    header h1 { font-size: 38px; margin: 0; }
-    header p { color: #cbd5e1; }
-    main {
-      max-width: 850px;
-      margin: 35px auto;
-      padding: 0 20px;
-    }
-    section {
-      background: white;
-      padding: 25px;
-      margin-bottom: 20px;
-      border-radius: 12px;
-      box-shadow: 0 3px 15px #0000000a;
-    }
-    h2 { color: #172b50; }
-    footer {
-      text-align: center;
-      padding: 25px;
-      color: #64748b;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mobistore - Gestion eBay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#20283a}
+header{background:#111c32;color:white;padding:25px 6%;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:27px;font-weight:bold}
+.logo span{color:#55c7a1}
+header small{color:#c6d0df}
+.container{max-width:1150px;margin:30px auto;padding:0 18px}
+.welcome{background:linear-gradient(120deg,#172844,#284d70);color:white;padding:30px;border-radius:16px;margin-bottom:25px}
+.welcome h1{margin-top:0}
+.welcome p{color:#d5dfeb}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-bottom:25px}
+.card{background:white;border-radius:13px;padding:22px;box-shadow:0 3px 14px #1728440b}
+.card small{color:#748096}
+.number{font-size:27px;font-weight:bold;margin-top:12px}
+section.card{margin-bottom:22px}
+h2{font-size:20px;margin-top:0}
+input,select{width:100%;padding:12px;border:1px solid #dce1e9;border-radius:8px;margin:7px 0 15px;font-size:15px}
+label{font-size:13px;font-weight:bold;color:#45516a}
+button{border:0;border-radius:8px;padding:12px 18px;background:#172844;color:white;font-weight:bold;cursor:pointer}
+button:hover{opacity:.88}
+.result{background:#eaf8f2;padding:18px;border-radius:10px;margin-top:15px}
+.price{font-size:32px;font-weight:bold;color:#087c58}
+.muted{color:#788397;font-size:13px;line-height:1.6}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:12px;border-bottom:1px solid #edf0f4;font-size:14px}
+th{color:#788397}
+.status{color:#a46b10;background:#fff3d8;padding:5px 9px;border-radius:20px;font-size:12px}
+footer{text-align:center;color:#8a93a3;padding:25px}
+@media(max-width:600px){header{padding:18px;flex-direction:column;gap:8px;align-items:flex-start}.container{margin:18px auto}.welcome{padding:22px}td,th{padding:8px;font-size:12px}}
+</style>
 </head>
 <body>
-  <header>
-    <h1>Mobistore</h1>
-    <p>Gestion intelligente de votre boutique eBay</p>
-  </header>
+<header>
+ <div class="logo">MOBI<span>STORE</span></div>
+ <small>Gestion intelligente de votre boutique eBay</small>
+</header>
 
-  <main>
-    <section>
-      <h2>Bienvenue chez Mobistore</h2>
-      <p>
-        Mobistore est un outil destiné à faciliter la gestion
-        d'une boutique eBay, notamment la préparation,
-        l'organisation et la publication des annonces.
-      </p>
-    </section>
+<div class="container">
+ <div class="welcome">
+  <h1>Bienvenue sur Mobistore 👋</h1>
+  <p>Votre espace de gestion pour développer votre boutique d'accessoires téléphoniques.</p>
+  <p>Objectif : des produits recherchés, des annonces professionnelles et des marges maîtrisées.</p>
+ </div>
 
-    <section>
-      <h2>Politique de confidentialité</h2>
-      <p><strong>Dernière mise à jour :</strong> 18 décembre 2026</p>
+ <div class="grid">
+  <div class="card"><small>Produits suivis</small><div class="number" id="count">0</div></div>
+  <div class="card"><small>Annonces préparées</small><div class="number">0</div></div>
+  <div class="card"><small>Ventes réalisées</small><div class="number">0 €</div></div>
+  <div class="card"><small>Marge cible</small><div class="number">25 à 33 %</div></div>
+ </div>
 
-      <h3>1. Données utilisées</h3>
-      <p>
-        Mobistore peut accéder aux informations nécessaires
-        au fonctionnement de la boutique eBay, notamment
-        les informations du compte autorisé, les annonces,
-        les produits et les informations de vente utiles
-        à la gestion de la boutique.
-      </p>
+ <section class="card">
+  <h2>🧮 Calculateur de prix de vente</h2>
+  <p class="muted">Calculez un prix avec livraison gratuite affichée, frais eBay, publicité et marge souhaitée.</p>
+  <label>Prix d'achat fournisseur (€)</label>
+  <input id="cost" type="number" step="0.01" placeholder="Exemple : 12">
+  <label>Livraison et emballage à votre charge (€)</label>
+  <input id="shipping" type="number" step="0.01" value="0">
+  <label>Frais eBay estimés (%)</label>
+  <input id="fees" type="number" step="0.1" value="12">
+  <label>Publicité eBay (%)</label>
+  <input id="ads" type="number" step="0.1" value="5">
+  <label>Marge nette souhaitée (%)</label>
+  <select id="margin">
+   <option value="25">25 %</option>
+   <option value="30" selected>30 %</option>
+   <option value="33">33 %</option>
+  </select>
+  <button onclick="calculate()">Calculer mon prix</button>
+  <div id="result" class="result" style="display:none">
+   <small>Prix de vente conseillé</small>
+   <div class="price" id="selling"></div>
+   <p id="details" class="muted"></p>
+  </div>
+ </section>
 
-      <h3>2. Utilisation des données</h3>
-      <p>
-        Ces informations sont utilisées uniquement pour
-        gérer et améliorer le fonctionnement de la boutique
-        eBay associée à Mobistore.
-      </p>
+ <section class="card">
+  <h2>📦 Ajouter un produit à étudier</h2>
+  <p class="muted">Enregistrez les produits repérés sur Amazon ou chez vos fournisseurs pour préparer vos futures annonces.</p>
+  <label>Nom du produit</label>
+  <input id="product" placeholder="Ex : Coque iPhone 17 Pro Max">
+  <label>Lien du produit (facultatif)</label>
+  <input id="link" placeholder="https://...">
+  <label>Prix fournisseur (€)</label>
+  <input id="supplier" type="number" step="0.01" placeholder="Ex : 4.50">
+  <button onclick="addProduct()">Ajouter le produit</button>
+ </section>
 
-      <h3>3. Protection des données</h3>
-      <p>
-        Mobistore applique des mesures de sécurité destinées
-        à protéger les informations utilisées. Les identifiants
-        et jetons d'accès ne doivent pas être rendus publics.
-      </p>
+ <section class="card">
+  <h2>📋 Mes produits</h2>
+  <div style="overflow-x:auto">
+   <table>
+    <thead><tr><th>Produit</th><th>Coût fournisseur</th><th>État</th></tr></thead>
+    <tbody id="products"><tr><td colspan="3" class="muted">Aucun produit enregistré pour le moment.</td></tr></tbody>
+   </table>
+  </div>
+ </section>
 
-      <h3>4. Partage des données</h3>
-      <p>
-        Les données ne sont pas vendues. Elles ne sont pas
-        partagées avec des tiers à des fins commerciales.
-        Les services techniques nécessaires au fonctionnement
-        de Mobistore peuvent toutefois intervenir dans leur
-        traitement.
-      </p>
+ <section class="card">
+  <h2>🤖 Automatisation Mobistore</h2>
+  <p class="muted">Les prochaines étapes permettront de connecter les sources de produits, d'analyser la demande, de préparer les annonces et de relier votre boutique eBay.</p>
+  <p><span class="status">Connexion eBay à configurer</span></p>
+  <p><span class="status">Analyse automatique à développer</span></p>
+  <p><span class="status">Publication automatique à configurer</span></p>
+ </section>
+</div>
 
-      <h3>5. Conservation et suppression</h3>
-      <p>
-        Les données sont conservées uniquement pendant la
-        durée nécessaire au fonctionnement du service.
-        Une demande de suppression peut être adressée
-        au responsable de Mobistore.
-      </p>
+<footer>© 2026 Mobistore · Votre outil de gestion eBay</footer>
 
-      <h3>6. Contact</h3>
-      <p>
-        Pour toute question concernant les données personnelles
-        ou leur suppression, contactez le responsable de
-        Mobistore à l'adresse :
-        <strong>[AJOUTER VOTRE ADRESSE E-MAIL]</strong>.
-      </p>
-    </section>
-  </main>
-
-  <footer>
-    © 2026 Mobistore - Tous droits réservés.
-  </footer>
+<script>
+function calculate(){
+ const cost=Number(document.getElementById('cost').value);
+ const shipping=Number(document.getElementById('shipping').value)||0;
+ const fees=Number(document.getElementById('fees').value)/100;
+ const ads=Number(document.getElementById('ads').value)/100;
+ const margin=Number(document.getElementById('margin').value)/100;
+ const result=document.getElementById('result');
+ if(cost<=0){alert("Indiquez un prix d'achat valide.");return}
+ if(fees<0||ads<0||fees+ads+margin>=1){alert("Vérifiez les pourcentages.");return}
+ const base=cost+shipping;
+ const minimum=base/(1-fees-ads-margin);
+ const price=Math.ceil((minimum-0.99)*100)/100+0.99;
+ const profit=price*(1-fees-ads)-base;
+ document.getElementById('selling').textContent=price.toFixed(2).replace('.',',')+" €";
+ document.getElementById('details').textContent=
+ "Coût total : "+base.toFixed(2)+" € · Bénéfice estimé : "+profit.toFixed(2)+" € · Marge estimée : "+(profit/price*100).toFixed(1)+" %. Frais estimés à vérifier dans votre compte eBay.";
+ result.style.display="block";
+}
+let products=[];
+function addProduct(){
+ const name=document.getElementById('product').value.trim();
+ const link=document.getElementById('link').value.trim();
+ const price=Number(document.getElementById('supplier').value);
+ if(!name||price<=0){alert("Indiquez le nom du produit et son prix fournisseur.");return}
+ products.push({name,link,price});
+ document.getElementById('count').textContent=products.length;
+ document.getElementById('products').innerHTML=products.map(p=>
+ "<tr><td>"+escapeHTML(p.name)+(p.link?"<br><a href='"+escapeHTML(p.link)+"' target='_blank' rel='noopener'>Voir le lien</a>":"")+"</td><td>"+p.price.toFixed(2)+" €</td><td><span class='status'>À étudier</span></td></tr>"
+ ).join("");
+ document.getElementById('product').value="";
+ document.getElementById('link').value="";
+ document.getElementById('supplier').value="";
+}
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
 </body>
 </html>
