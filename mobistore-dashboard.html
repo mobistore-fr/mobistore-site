@@ -1,0 +1,591 @@
+
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101a2d">
+<title>Mobistore — Centre de pilotage</title>
+<style>
+:root{--nav:#101a2d;--nav2:#1b2b48;--blue:#4775f5;--blue2:#edf2ff;--bg:#f4f6fb;--ink:#172238;--muted:#758198;--line:#e6eaf1;--green:#14865c;--red:#c34444;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,system-ui,-apple-system,Segoe UI,Arial}
+.layout{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:100vh}
+.side{background:var(--nav);color:white;padding:22px 15px;display:flex;flex-direction:column}
+.brand{font-size:22px;font-weight:850;padding:7px 10px 28px}
+.brand i{display:inline-grid;place-items:center;background:var(--blue);font-style:normal;width:37px;height:37px;border-radius:12px;margin-right:9px}
+.nav{display:grid;gap:5px}
+.nav button{width:100%;text-align:left;border:0;background:none;color:#b9c5dc;padding:13px;border-radius:10px;font-weight:650;cursor:pointer}
+.nav button.active,.nav button:hover{background:var(--nav2);color:white}
+.sidefoot{margin-top:auto;color:#93a1ba;font-size:11px;line-height:1.6;padding:20px 10px 5px}
+.main{min-width:0}
+.top{height:66px;background:white;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;color:var(--muted)}
+.top strong{color:var(--ink)}
+.content{max-width:1450px;margin:auto;padding:28px 30px}
+.welcome{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:22px}
+.eyebrow{color:var(--blue);font-size:10px;font-weight:850;letter-spacing:1.4px;text-transform:uppercase}
+h1{font-size:27px;letter-spacing:-.7px;margin:5px 0}
+h2{font-size:15px;margin:0 0 15px}
+p{color:var(--muted);margin:7px 0}
+.btn{border:1px solid var(--line);background:white;color:var(--ink);padding:10px 14px;border-radius:9px;font-weight:750;cursor:pointer}
+.btn:hover{border-color:#b9c8ef}
+.primary{background:var(--blue);color:white;border-color:var(--blue)}
+.primary:hover{background:#315fe0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:17px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 6px 22px #17294b08;min-width:0}
+.statlabel{color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.7px}
+.value{font-size:26px;font-weight:850;margin:10px 0 2px}
+.hint{color:var(--muted);font-size:11px}
+.cols{display:grid;grid-template-columns:1.35fr 1fr;gap:15px}
+.page{display:none}
+.page.active{display:block}
+.steps{display:grid;gap:15px}
+.step{display:flex;gap:11px;align-items:flex-start}
+.bubble{background:var(--blue2);color:var(--blue);border-radius:9px;width:30px;height:30px;display:grid;place-items:center;flex:none;font-weight:800}
+.step b{font-size:13px}
+.step small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.notice{background:#f2f5ff;border:1px solid #e0e8ff;padding:12px;border-radius:10px;color:#52617d;font-size:12px;margin-top:14px}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;padding:7px 10px;border-radius:30px;background:#f0f2f6;color:var(--muted)}
+.status:before{content:'';width:7px;height:7px;border-radius:50%;background:#aab3c2}
+.status.ok{background:#eaf7f1;color:var(--green)}
+.status.ok:before{background:var(--green)}
+.status.bad{background:#fff0f0;color:var(--red)}
+.status.bad:before{background:var(--red)}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:15px 0}
+.input,.fields input,.fields select,.fields textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit}
+.toolbar .input{max-width:380px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.fields label{font-size:11px;color:var(--muted);font-weight:750}
+.fields input,.fields select,.fields textarea{display:block;margin-top:6px}
+.fields textarea{min-height:90px;resize:vertical}
+.wide{grid-column:1/-1}
+.tablewrap{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12px;min-width:650px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+td{vertical-align:top}
+.empty{text-align:center;padding:32px 10px;color:var(--muted)}
+.result{margin-top:16px;background:var(--blue2);padding:17px;border-radius:12px}
+.price{font-size:29px;color:var(--blue);font-weight:900}
+.row{display:flex;justify-content:space-between;padding:7px 0;font-size:12px;border-bottom:1px solid #dfe6f8}
+.row:last-child{border:0}
+.message{margin:12px 0;padding:11px 13px;border-radius:9px;font-size:12px;display:none;white-space:pre-wrap}
+.message.show{display:block}
+.message.error{background:#fff0f0;color:var(--red)}
+.message.success{background:#eaf7f1;color:var(--green)}
+.footer{text-align:center;color:#9aa4b6;font-size:10px;padding:24px}
+.muted{color:var(--muted)}
+.tag{display:inline-block;background:#f0f3f8;border-radius:6px;padding:4px 7px;font-size:10px;color:#5e6b81}
+@media(max-width:900px){
+.layout{grid-template-columns:1fr}
+.side{padding:10px}
+.brand{padding:5px 8px 12px}
+.nav{display:flex;overflow:auto}
+.nav button{white-space:nowrap;width:auto}
+.sidefoot{display:none}
+.stats{grid-template-columns:1fr 1fr}
+.cols{grid-template-columns:1fr}
+.content{padding:20px 14px}
+.top{padding:0 15px}
+}
+@media(max-width:520px){
+.fields{grid-template-columns:1fr}
+.wide{grid-column:auto}
+.value{font-size:22px}
+h1{font-size:23px}
+.welcome{display:block}
+.welcome .btn{margin-top:12px}
+.stats{gap:9px}
+.card{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="side">
+<div class="brand"><i>M</i>Mobistore</div>
+<nav class="nav">
+<button class="active" data-page="home">▦　Vue d’ensemble</button>
+<button data-page="inventory">▤　Stock eBay</button>
+<button data-page="sales">↗　Commandes & ventes</button>
+<button data-page="publish">＋　Créer une annonce</button>
+<button data-page="calculator">％　Calculateur de marge</button>
+<button data-page="research">⌕　Recherche produits</button>
+<button data-page="connect">⌘　Connexion eBay</button>
+<button data-page="settings">⚙　Paramètres</button>
+</nav>
+<div class="sidefoot">● <span id="sideStatus">Vérification de la connexion…</span><br>Mobistore · Centre de pilotage</div>
+</aside>
+<main class="main">
+<header class="top">
+<span>Mobistore　/　<strong id="crumb">Vue d’ensemble</strong></span>
+<span class="tag">France · EUR</span>
+</header>
+<div class="content">
+
+<section class="page active" id="home">
+<div class="welcome">
+<div>
+<div class="eyebrow">Centre de pilotage</div>
+<h1>Bonjour, bienvenue sur Mobistore.</h1>
+<p>Votre activité eBay, vos marges et vos annonces au même endroit.</p>
+</div>
+<button class="btn primary" onclick="go('publish')">＋ Créer une annonce</button>
+</div>
+<div class="stats">
+<div class="card"><div class="statlabel">ARTICLES EN STOCK EBAY</div><div class="value" id="statInventory">—</div><div class="hint">Inventaire synchronisé</div></div>
+<div class="card"><div class="statlabel">COMMANDES (30 JOURS)</div><div class="value" id="statOrders">—</div><div class="hint">Commandes eBay récupérées</div></div>
+<div class="card"><div class="statlabel">CHIFFRE D’AFFAIRES (30 JOURS)</div><div class="value" id="statRevenue">—</div><div class="hint">Total des commandes récupérées</div></div>
+<div class="card"><div class="statlabel">MARGE NETTE CIBLE</div><div class="value">25–33 %</div><div class="hint">Objectif commercial configuré</div></div>
+</div>
+<div class="cols">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+<h2>État des connexions</h2><span id="ebayBadge" class="status">Vérification</span>
+</div>
+<div class="steps">
+<div class="step"><div class="bubble">1</div><div><b>Serveur Mobistore</b><small id="serverStatus">Vérification du serveur local…</small></div></div>
+<div class="step"><div class="bubble">2</div><div><b>Compte eBay</b><small id="accountStatus">Vérification de l’autorisation eBay…</small></div></div>
+<div class="step"><div class="bubble">3</div><div><b>Synchronisation des données</b><small>Importez le stock et les commandes avec les boutons ci-dessous.</small></div></div>
+</div>
+<div class="toolbar">
+<button class="btn" onclick="refreshAll()">↻ Actualiser les données</button>
+<button class="btn" onclick="go('inventory')">Voir le stock</button>
+</div>
+<div id="homeMessage" class="message"></div>
+</div>
+<div class="card">
+<h2>Prochaines étapes</h2>
+<div class="steps">
+<div class="step"><div class="bubble">✓</div><div><b>Interface Mobistore améliorée</b><small>Tableau de bord relié aux routes du serveur.</small></div></div>
+<div class="step"><div class="bubble">1</div><div><b>Vérifier les politiques eBay</b><small>Livraison, paiement, retours et lieu d’expédition.</small></div></div>
+<div class="step"><div class="bubble">2</div><div><b>Tester une annonce</b><small>Vérifier le produit et les frais avant publication.</small></div></div>
+</div>
+<div class="notice">La publication est déclenchée uniquement après validation explicite. Aucun produit n’est publié automatiquement en arrière-plan.</div>
+</div>
+</div>
+</section>
+
+<section class="page" id="inventory">
+<div class="eyebrow">Synchronisation eBay</div>
+<h1>Stock eBay</h1>
+<p>Inventaire réellement enregistré dans votre compte eBay.</p>
+<div class="toolbar">
+<input class="input" id="inventorySearch" placeholder="Filtrer par SKU ou nom du produit…" oninput="renderInventory()">
+<button class="btn primary" onclick="loadInventory()">↻ Synchroniser le stock</button>
+</div>
+<div id="inventoryMessage" class="message"></div>
+<div class="card tablewrap">
+<table>
+<thead><tr><th>SKU</th><th>Produit</th><th>État</th><th>Quantité</th><th>Images</th></tr></thead>
+<tbody id="inventoryRows"><tr><td colspan="5" class="empty">Synchronisez votre inventaire.</td></tr></tbody>
+</table>
+</div>
+</section>
+
+<section class="page" id="sales">
+<div class="eyebrow">Activité commerciale</div>
+<h1>Commandes & ventes</h1>
+<p>Commandes récupérées depuis votre compte eBay.</p>
+<div class="toolbar">
+<select class="input" id="orderDays" style="max-width:180px" onchange="loadOrders()">
+<option value="7">7 derniers jours</option>
+<option value="30" selected>30 derniers jours</option>
+<option value="90">90 derniers jours</option>
+</select>
+<button class="btn primary" onclick="loadOrders()">Actualiser</button>
+</div>
+<div class="stats">
+<div class="card"><div class="statlabel">COMMANDES</div><div class="value" id="orderCount">—</div></div>
+<div class="card"><div class="statlabel">CHIFFRE D’AFFAIRES</div><div class="value" id="orderRevenue">—</div></div>
+</div>
+<div id="ordersMessage" class="message"></div>
+<div class="card tablewrap">
+<table>
+<thead><tr><th>Commande</th><th>Date</th><th>Statut</th><th>Total</th></tr></thead>
+<tbody id="orderRows"><tr><td colspan="4" class="empty">Aucune commande chargée.</td></tr></tbody>
+</table>
+</div>
+</section>
+
+<section class="page" id="publish">
+<div class="eyebrow">Publication eBay</div>
+<h1>Créer une annonce</h1>
+<p>Vérifiez les informations avant toute publication.</p>
+<div class="card">
+<div class="fields">
+<label>SKU<input id="pSku" value="MOB-001"></label>
+<label>Catégorie eBay<input id="pCategory" placeholder="Identifiant de catégorie"></label>
+<label class="wide">Titre<input id="pTitle" placeholder="Titre du produit"></label>
+<label>Prix de vente TTC (€)<input id="pPrice" type="number" min="0.01" step="0.01" placeholder="0.00"></label>
+<label>Quantité<input id="pQuantity" type="number" min="1" value="1"></label>
+<label>État<select id="pCondition"><option value="NEW">Neuf</option><option value="USED">Occasion</option></select></label>
+<label class="wide">Description<textarea id="pDescription" placeholder="Description du produit"></textarea></label>
+<label class="wide">Images (une URL par ligne)<textarea id="pImages" placeholder="https://..."></textarea></label>
+</div>
+<div class="toolbar">
+<button class="btn primary" id="publishBtn" onclick="publishListing()">Publier cette annonce sur eBay</button>
+</div>
+<div id="publishMessage" class="message"></div>
+<div class="notice">La publication crée ou remplace l’article dans l’inventaire eBay puis crée et publie une offre. N’utilisez ce bouton qu’après vérification de toutes les informations.</div>
+</div>
+</section>
+
+<section class="page" id="calculator">
+<div class="eyebrow">Rentabilité</div>
+<h1>Calculateur de marge</h1>
+<p>Estimez votre prix de vente en intégrant les coûts et les frais.</p>
+<div class="card">
+<div class="fields">
+<label>Prix d’achat (€)<input id="cost" type="number" min="0" step="0.01" value="10"></label>
+<label>Livraison / autres coûts (€)<input id="ship" type="number" min="0" step="0.01" value="0"></label>
+<label>Frais eBay estimés (%)<input id="fee" type="number" min="0" max="99" step="0.1" value="12"></label>
+<label>Publicité estimée (%)<input id="ads" type="number" min="0" max="99" step="0.1" value="5"></label>
+<label>Marge cible (%)<input id="margin" type="number" min="0" max="99" step="0.1" value="30"></label>
+<label>Autres frais (€)<input id="other" type="number" min="0" step="0.01" value="0"></label>
+</div>
+<div class="result">
+<div class="muted">Prix de vente conseillé</div>
+<div class="price" id="price">—</div>
+<div class="row"><span>Coûts fixes</span><b id="fixed">—</b></div>
+<div class="row"><span>Frais variables estimés</span><b id="variable">—</b></div>
+<div class="row"><span>Bénéfice estimé</span><b id="profit">—</b></div>
+</div>
+<div class="notice">Les frais eBay et publicitaires sont des estimations. Vérifiez les frais réels de votre compte avant publication.</div>
+</div>
+</section>
+
+<section class="page" id="research">
+<div class="eyebrow">Recherche de produits</div>
+<h1>Recherche automatique</h1>
+<p>Paramétrez les critères de rentabilité de Mobistore.</p>
+<div class="card">
+<div class="fields">
+<label>Prix d’achat maximum (€)<input id="researchMaxCost" type="number" min="1" step="0.01" value="50"></label>
+<label>Marge cible (%)<select id="researchMargin"><option value="25">25 %</option><option value="30" selected>30 %</option><option value="33">33 %</option></select></label>
+<label>Frais eBay estimés (%)<input id="researchFees" type="number" min="0" max="99" step="0.1" value="12"></label>
+<label>Publicité estimée (%)<input id="researchAds" type="number" min="0" max="99" step="0.1" value="5"></label>
+</div>
+<div class="toolbar">
+<button class="btn primary" onclick="previewResearchPrice()">Calculer le prix cible</button>
+</div>
+<div id="researchMessage" class="message"></div>
+<div id="researchResult" class="result" style="display:none">
+<div class="muted">Prix de vente cible estimé</div>
+<div class="price" id="researchPrice">—</div>
+<div class="row"><span>Bénéfice estimé</span><b id="researchProfit">—</b></div>
+<div class="row"><span>Marge estimée</span><b id="researchMarginResult">—</b></div>
+<p id="researchWarning"></p>
+</div>
+</div>
+<div class="card" style="margin-top:15px">
+<h2>Connexion aux données Amazon</h2>
+<span id="amazonBadge" class="status">Vérification</span>
+<p id="amazonStatusText">Vérification de la configuration Amazon…</p>
+<div class="notice">La recherche en direct n'est pas encore activée. Il faut obtenir un accès API Amazon autorisé. Aucun produit, prix ou stock fictif n'est affiché.</div>
+</div>
+</section>
+
+<section class="page" id="connect">
+<div class="eyebrow">Compte vendeur</div>
+<h1>Connexion eBay</h1>
+<div class="card">
+<span id="connectBadge" class="status">Vérification</span>
+<p id="connectText">Vérification de la connexion eBay…</p>
+<div class="toolbar">
+<a class="btn primary" href="/ebay/connect" style="text-decoration:none">Connecter / autoriser eBay</a>
+<button class="btn" onclick="checkStatus()">Vérifier maintenant</button>
+</div>
+<div class="notice">La connexion passe par OAuth officiel eBay. Ne partagez jamais votre fichier .env, vos clés API ou votre Refresh Token.</div>
+</div>
+</section>
+
+<section class="page" id="settings">
+<div class="eyebrow">Configuration</div>
+<h1>Paramètres Mobistore</h1>
+<div class="card">
+<div class="row"><span>Place de marché</span><b id="cfgMarketplace">—</b></div>
+<div class="row"><span>Environnement eBay</span><b id="cfgEnvironment">—</b></div>
+<div class="row"><span>Configuration de publication</span><b id="cfgPublish">—</b></div>
+<div class="row"><span>Scopes OAuth présents</span><b id="cfgScopes">—</b></div>
+<div class="notice">Les identifiants de politiques et le lieu d’expédition se configurent côté serveur dans le fichier .env, jamais dans cette page.</div>
+<button class="btn" onclick="loadConfig()">Actualiser la configuration</button>
+</div>
+</section>
+
+<div class="footer">Mobistore · Tableau de bord connecté · Les données affichées proviennent des réponses de l’API eBay.</div>
+</div>
+</main>
+</div>
+
+<script>
+const pageNames={
+home:'Vue d’ensemble',inventory:'Stock eBay',sales:'Commandes & ventes',
+publish:'Créer une annonce',calculator:'Calculateur de marge',
+research:'Recherche produits',connect:'Connexion eBay',settings:'Paramètres'
+};
+let inventoryCache=[];
+
+function go(id){
+document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));
+document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));
+document.getElementById('crumb').textContent=pageNames[id];
+if(id==='inventory'&&!inventoryCache.length)loadInventory();
+if(id==='sales')loadOrders();
+if(id==='settings')loadConfig();
+}
+
+document.querySelectorAll('.nav button').forEach(x=>x.onclick=()=>go(x.dataset.page));
+
+function euro(n){
+return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(n)||0);
+}
+
+function message(id,text,type='success'){
+const el=document.getElementById(id);
+el.textContent=text;
+el.className='message show '+type;
+}
+
+function clearMessage(id){
+const el=document.getElementById(id);
+el.className='message';
+el.textContent='';
+}
+
+async function api(url,options={}){
+const r=await fetch(url,{
+...options,
+headers:{
+...(options.headers||{}),
+...(options.body?{'Content-Type':'application/json'}:{})
+}
+});
+let d={};
+try{d=await r.json()}catch{}
+if(!r.ok||d.ok===false){
+throw new Error(d.details
+?`${d.error||'Erreur'}\n${typeof d.details==='string'?d.details:JSON.stringify(d.details)}`
+:d.error||`Erreur HTTP ${r.status}`);
+}
+return d;
+}
+
+async function checkStatus(){
+try{
+const [health,status]=await Promise.all([
+api('/health'),api('/api/ebay/status')
+]);
+document.getElementById('serverStatus').textContent='Serveur en ligne';
+document.getElementById('sideStatus').textContent='Serveur en ligne';
+const badge=document.getElementById('ebayBadge');
+const cb=document.getElementById('connectBadge');
+badge.className='status '+(status.connected?'ok':'bad');
+cb.className=badge.className;
+badge.textContent=cb.textContent=status.connected?'eBay connecté':'eBay non connecté';
+document.getElementById('accountStatus').textContent=status.connected
+?'Autorisation valide · '+status.marketplace
+:'Connexion à renouveler : '+(status.message||'jeton absent');
+document.getElementById('connectText').textContent=status.connected
+?'Votre compte eBay répond correctement.'
+:'La connexion eBay doit être renouvelée ou vérifiée.';
+return status.connected;
+}catch(e){
+document.getElementById('serverStatus').textContent='Serveur inaccessible';
+document.getElementById('sideStatus').textContent='Serveur inaccessible';
+document.getElementById('ebayBadge').className='status bad';
+document.getElementById('ebayBadge').textContent='Erreur serveur';
+message('homeMessage',e.message,'error');
+return false;
+}
+}
+
+async function loadInventory(){
+clearMessage('inventoryMessage');
+try{
+const d=await api('/api/ebay/inventory?limit=200');
+inventoryCache=d.items||[];
+renderInventory();
+document.getElementById('statInventory').textContent=d.total??inventoryCache.length;
+message('inventoryMessage',`${inventoryCache.length} article(s) récupéré(s) depuis l’inventaire eBay.`);
+}catch(e){
+message('inventoryMessage',e.message,'error');
+}
+}
+
+function renderInventory(){
+const q=(document.getElementById('inventorySearch').value||'').toLowerCase();
+const rows=inventoryCache.filter(x=>
+(x.sku||'').toLowerCase().includes(q)||
+(x.product?.title||'').toLowerCase().includes(q)
+);
+document.getElementById('inventoryRows').innerHTML=rows.length
+?rows.map(x=>`<tr>
+<td><b>${esc(x.sku||'—')}</b></td>
+<td>${esc(x.product?.title||'Titre non renseigné')}</td>
+<td>${esc(x.condition||'—')}</td>
+<td>${esc(x.availability?.shipToLocationAvailability?.quantity??'—')}</td>
+<td>${x.product?.imageUrls?.length||0}</td>
+</tr>`).join('')
+:'<tr><td colspan="5" class="empty">Aucun article correspondant.</td></tr>';
+}
+
+async function loadOrders(){
+clearMessage('ordersMessage');
+try{
+const days=document.getElementById('orderDays').value;
+const d=await api('/api/ebay/orders?days='+days);
+document.getElementById('orderCount').textContent=d.count;
+document.getElementById('orderRevenue').textContent=euro(d.revenue);
+document.getElementById('statOrders').textContent=d.count;
+document.getElementById('statRevenue').textContent=euro(d.revenue);
+const rows=d.orders||[];
+document.getElementById('orderRows').innerHTML=rows.length
+?rows.map(o=>{
+const amount=o.pricingSummary?.total?.value||0;
+const date=o.creationDate?new Date(o.creationDate).toLocaleDateString('fr-FR'):'—';
+return `<tr>
+<td><b>${esc(o.orderId||'—')}</b></td>
+<td>${date}</td>
+<td>${esc(o.orderFulfillmentStatus||o.orderPaymentStatus||'—')}</td>
+<td>${euro(amount)}</td>
+</tr>`;
+}).join('')
+:'<tr><td colspan="4" class="empty">Aucune commande sur cette période.</td></tr>';
+message('ordersMessage',`${d.count} commande(s) récupérée(s) sur ${days} jours.`);
+}catch(e){
+message('ordersMessage',e.message,'error');
+}
+}
+
+async function refreshAll(){
+clearMessage('homeMessage');
+const connected=await checkStatus();
+if(connected){
+await Promise.all([loadInventory(),loadOrders()]);
+message('homeMessage','Synchronisation terminée.','success');
+}
+}
+
+async function publishListing(){
+clearMessage('publishMessage');
+const btn=document.getElementById('publishBtn');
+const payload={
+sku:val('pSku'),
+category_id:val('pCategory'),
+title:val('pTitle'),
+description:val('pDescription'),
+price:val('pPrice'),
+quantity:val('pQuantity'),
+condition:val('pCondition'),
+image_urls:val('pImages').split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+};
+if(!confirm('Confirmez-vous la publication de cette annonce sur eBay ?'))return;
+btn.disabled=true;
+btn.textContent='Publication en cours…';
+try{
+const d=await api('/api/ebay/publish',{method:'POST',body:JSON.stringify(payload)});
+message('publishMessage',`${d.message}\nSKU : ${d.sku}\nOffre : ${d.offer_id}`,'success');
+}catch(e){
+message('publishMessage',e.message,'error');
+}finally{
+btn.disabled=false;
+btn.textContent='Publier cette annonce sur eBay';
+}
+}
+
+function val(id){return document.getElementById(id).value.trim()}
+
+function esc(s){
+return String(s??'').replace(/[&<>"']/g,c=>({
+'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+}
+
+async function loadConfig(){
+try{
+const d=await api('/api/config');
+document.getElementById('cfgMarketplace').textContent=d.marketplace;
+document.getElementById('cfgEnvironment').textContent=d.environment;
+document.getElementById('cfgPublish').textContent=d.publishing_ready?'Prête':'À configurer';
+document.getElementById('cfgScopes').textContent=d.scopes_configured?'Configurés':'Absents';
+}catch(e){}
+}
+
+async function checkAmazonStatus(){
+const badge=document.getElementById('amazonBadge');
+const txt=document.getElementById('amazonStatusText');
+try{
+const d=await api('/api/amazon/status');
+badge.className='status '+(d.connected?'ok':'bad');
+badge.textContent=d.connected?'Identifiants détectés':'Non configuré';
+txt.textContent=d.message;
+}catch(e){
+badge.className='status bad';
+badge.textContent='Erreur';
+txt.textContent=e.message;
+}
+}
+
+async function previewResearchPrice(){
+clearMessage('researchMessage');
+document.getElementById('researchResult').style.display='none';
+try{
+const d=await api('/api/research/calculate',{
+method:'POST',
+body:JSON.stringify({
+cost:document.getElementById('researchMaxCost').value,
+shipping:0,
+fees_percent:document.getElementById('researchFees').value,
+ads_percent:document.getElementById('researchAds').value,
+margin_percent:document.getElementById('researchMargin').value,
+other_costs:0
+})
+});
+document.getElementById('researchPrice').textContent=euro(d.recommended_price);
+document.getElementById('researchProfit').textContent=euro(d.estimated_profit);
+document.getElementById('researchMarginResult').textContent=d.estimated_margin_percent.toLocaleString('fr-FR')+' %';
+document.getElementById('researchWarning').textContent=d.warning;
+document.getElementById('researchResult').style.display='block';
+message('researchMessage','Calcul effectué. Il reste indicatif tant qu’aucun prix fournisseur réel n’est connecté.','success');
+}catch(e){
+message('researchMessage',e.message,'error');
+}
+}
+
+function calc(){
+const v=id=>Math.max(0,Number(document.getElementById(id).value)||0);
+const fixed=v('cost')+v('ship')+v('other');
+const rate=(v('fee')+v('ads'))/100;
+const margin=v('margin')/100;
+const den=1-rate-margin;
+if(den<=0){
+document.getElementById('price').textContent='Impossible';
+return;
+}
+const raw=fixed/den;
+const p=Math.ceil(raw-0.99)+0.99;
+const variable=p*rate;
+const profit=p-fixed-variable;
+document.getElementById('price').textContent=euro(p);
+document.getElementById('fixed').textContent=euro(fixed);
+document.getElementById('variable').textContent=euro(variable);
+document.getElementById('profit').textContent=euro(profit)+' ('+(100*profit/p).toFixed(1).replace('.',',')+' %)';
+}
+
+['cost','ship','fee','ads','margin','other'].forEach(id=>
+document.getElementById(id).addEventListener('input',calc)
+);
+
+calc();
+checkStatus();
+loadConfig();
+checkAmazonStatus();
+
+if(new URLSearchParams(location.search).get('ebay')==='connected'){
+history.replaceState({},'',location.pathname);
+message('homeMessage','Connexion eBay autorisée. Vérification du compte…','success');
+}
+</script>
+</body>
+</html>
