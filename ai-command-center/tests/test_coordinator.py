@@ -54,3 +54,35 @@ def test_coordinator_history_respects_store_limit(tmp_path):
         )
     assert len(coordinator.history(2)) == 2
     assert coordinator.history(1)[0]["objective"] == "Report 2"
+
+
+def test_coordinator_runs_batch_in_order_and_persists_each_result(tmp_path):
+    store = MissionStore(tmp_path / "missions.sqlite3")
+    coordinator = MissionCoordinator(MissionEngine(), store)
+    results = coordinator.run_many([
+        Mission("research", "prepare_report", "First"),
+        Mission("finance", "prepare_report", "Second"),
+    ])
+
+    assert [result.status for result in results] == ["completed", "completed"]
+    assert [item["objective"] for item in coordinator.history()] == ["Second", "First"]
+
+
+def test_coordinator_validates_batch_before_running_any_mission(tmp_path):
+    store = MissionStore(tmp_path / "missions.sqlite3")
+    coordinator = MissionCoordinator(MissionEngine(), store)
+
+    with pytest.raises(TypeError, match="all batch items"):
+        coordinator.run_many([
+            Mission("research", "prepare_report", "Valid"),
+            object(),
+        ])
+
+    assert coordinator.history() == []
+
+
+def test_coordinator_accepts_empty_batch(tmp_path):
+    coordinator = MissionCoordinator(
+        MissionEngine(), MissionStore(tmp_path / "missions.sqlite3")
+    )
+    assert coordinator.run_many([]) == []
