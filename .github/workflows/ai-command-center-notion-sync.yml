@@ -32,15 +32,16 @@ jobs:
       - name: Install package
         run: python -m pip install -e .
       - name: Run read-only Notion sync or report missing credential
+        id: notion_sync
         env:
           NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
         shell: bash
         run: |
           if [ -z "$NOTION_API_KEY" ]; then
-            echo 'NOTION_SYNC_STATUS=skipped' >> "$GITHUB_OUTPUT"
+            echo 'status=skipped' >> "$GITHUB_OUTPUT"
             echo 'Notion sync not run: add NOTION_API_KEY to repository Actions secrets.'
           else
-            echo 'NOTION_SYNC_STATUS=started' >> "$GITHUB_OUTPUT"
+            echo 'status=started' >> "$GITHUB_OUTPUT"
             python -m command_center.sync_cli
           fi
       - name: Upload local sync database
