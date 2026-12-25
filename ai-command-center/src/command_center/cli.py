@@ -21,6 +21,8 @@ def build_status_payload(database_path: str) -> dict:
             "completed_runs": snapshot.completed_runs,
             "blocked_runs": snapshot.blocked_runs,
             "failed_runs": snapshot.failed_runs,
+            "pending_queue_items": snapshot.pending_queue_items,
+            "running_queue_items": snapshot.running_queue_items,
         },
         "recent_runs": list(snapshot.recent_runs),
     }
