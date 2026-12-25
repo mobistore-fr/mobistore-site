@@ -3,6 +3,7 @@ import json
 from command_center.agent_runtime import AgentRuntime
 from command_center.director_api import DirectorAPI
 from command_center.model_gateway import ModelGateway, StubModelProvider
+from command_center.storage import MissionStore
 
 TOKEN = "test-api-token-that-is-at-least-32-chars"
 
@@ -112,3 +113,43 @@ def test_provider_failure_returns_sanitized_gateway_error():
     assert payload["error"] == "director_unavailable"
     assert "private credential" not in result["body"].decode()
     assert "request_id" in payload
+
+
+def test_director_api_persists_session_history_and_returns_session_id(tmp_path):
+    store = MissionStore(tmp_path / "director.sqlite3")
+    app = DirectorAPI(
+        api_token=TOKEN,
+        runtime=AgentRuntime(ModelGateway(StubModelProvider("Réponse mémorisée."))),
+        store=store,
+    )
+    session_id = "12345678-1234-5678-1234-567812345678"
+    first = call(app, payload={"message": "Je travaille sur le centre IA.", "session_id": session_id})
+    second = call(app, payload={"message": "Que faisais-je ?", "session_id": session_id})
+
+    assert first["status"] == "200 OK"
+    assert second["status"] == "200 OK"
+    assert json.loads(second["body"])["session_id"] == session_id
+    history = store.conversation_history(session_id=session_id)
+    assert [item["role"] for item in history] == ["user", "assistant", "user", "assistant"]
+    assert history[0]["content"] == "Je travaille sur le centre IA."
+
+
+def test_director_api_rejects_invalid_session_id(tmp_path):
+    store = MissionStore(tmp_path / "director-invalid.sqlite3")
+    app = DirectorAPI(
+        api_token=TOKEN,
+        runtime=AgentRuntime(ModelGateway(StubModelProvider())),
+        store=store,
+    )
+    result = call(app, payload={"message": "Bonjour", "session_id": "not-a-uuid"})
+    assert result["status"] == "400 Bad Request"
+    assert json.loads(result["body"]) == {"error": "invalid_session_id"}
+
+
+def test_conversation_can_be_deleted_by_session(tmp_path):
+    store = MissionStore(tmp_path / "director-delete.sqlite3")
+    store.add_conversation_message(session_id="session-a", role="user", content="secret")
+    store.add_conversation_message(session_id="session-b", role="user", content="keep")
+    assert store.delete_conversation(session_id="session-a") == 1
+    assert store.conversation_history(session_id="session-a") == []
+    assert store.conversation_history(session_id="session-b")[0]["content"] == "keep"
