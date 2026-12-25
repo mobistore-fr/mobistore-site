@@ -23,12 +23,12 @@ class MissionResult:
 def validate_mission(mission: Mission, *, approved: bool = False) -> MissionResult:
     if not isinstance(mission, Mission):
         raise TypeError("mission must be a Mission instance")
-    if not mission.agent.strip():
-        raise ValueError("Mission agent cannot be empty")
-    if not mission.action.strip():
-        raise ValueError("Mission action cannot be empty")
-    if not mission.objective.strip():
-        raise ValueError("Mission objective cannot be empty")
+    for field_name in ("agent", "action", "objective"):
+        value = getattr(mission, field_name)
+        if not isinstance(value, str):
+            raise TypeError(f"Mission {field_name} must be a string")
+        if not value.strip():
+            raise ValueError(f"Mission {field_name} cannot be empty")
     get_agent(mission.agent)
     if not is_authorized(mission.action, approved=approved):
         return MissionResult(
