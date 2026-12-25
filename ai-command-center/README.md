@@ -131,3 +131,16 @@ de secrets, jamais dans le dépôt.
 demande au `ModelGateway`. Les sept rôles sont routables avec l'adaptateur de
 test ; ils ne sont pas encore des agents autonomes connectés à un modèle externe.
 
+
+## Commande de diagnostic locale
+
+Après installation du paquet, la commande suivante affiche un rapport JSON
+avec l'état des composants locaux, les volumes de missions et les dernières
+exécutions :
+
+```bash
+command-center-status --database data/command_center.sqlite3
+```
+
+La commande ne contacte aucun service externe, ne lance aucune mission et ne
+modifie pas Notion. Elle peut servir de base à un futur endpoint de supervision.
