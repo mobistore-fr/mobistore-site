@@ -1,4 +1,4 @@
-"""Persistent local mission store backed by SQLite."""
+"""Persistent local mission history and queue backed by SQLite."""
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,6 +28,22 @@ class MissionStore:
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_mission_runs_status
                 ON mission_runs(status)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS mission_queue (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    agent TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    objective TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    result TEXT NOT NULL DEFAULT ''
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_mission_queue_status_id
+                ON mission_queue(status, id)
             """)
 
     def _connect(self) -> sqlite3.Connection:
@@ -75,3 +91,79 @@ class MissionStore:
                 "SELECT status, COUNT(*) FROM mission_runs GROUP BY status"
             ).fetchall()
             return {str(status): int(count) for status, count in rows}
+
+    def enqueue(self, *, agent: str, action: str, objective: str) -> int:
+        """Persist a mission as pending without executing it."""
+        for field_name, value in {
+            "agent": agent, "action": action, "objective": objective
+        }.items():
+            if not isinstance(value, str):
+                raise TypeError(f"{field_name} must be a string")
+            if not value.strip():
+                raise ValueError(f"{field_name} cannot be empty")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            cursor = db.execute(
+                """INSERT INTO mission_queue
+                   (created_at, updated_at, agent, action, objective, status)
+                   VALUES (?, ?, ?, ?, ?, 'pending')""",
+                (now, now, agent, action, objective),
+            )
+            return int(cursor.lastrowid)
+
+    def claim_next(self) -> dict[str, Any] | None:
+        """Atomically claim the oldest pending mission for one worker."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT * FROM mission_queue WHERE status = 'pending' ORDER BY id LIMIT 1"
+            ).fetchone()
+            if row is None:
+                return None
+            now = datetime.now(timezone.utc).isoformat()
+            db.execute(
+                "UPDATE mission_queue SET status = 'running', updated_at = ? WHERE id = ?",
+                (now, row[0]),
+            )
+            db.row_factory = sqlite3.Row
+            claimed = db.execute(
+                "SELECT * FROM mission_queue WHERE id = ?", (row[0],)
+            ).fetchone()
+            return dict(claimed)
+
+    def finish_queued(self, queue_id: int, *, status: str, result: str) -> bool:
+        """Finish a running queue item; return False if it was not running."""
+        if not isinstance(queue_id, int) or isinstance(queue_id, bool) or queue_id < 1:
+            raise ValueError("queue_id must be a positive integer")
+        if status not in {"completed", "failed", "approval_required", "unsupported"}:
+            raise ValueError("invalid terminal queue status")
+        if not isinstance(result, str):
+            raise TypeError("result must be a string")
+        if not result.strip():
+            raise ValueError("result cannot be empty")
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE mission_queue SET status = ?, result = ?, updated_at = ?
+                   WHERE id = ? AND status = 'running'""",
+                (status, result, datetime.now(timezone.utc).isoformat(), queue_id),
+            )
+            return cursor.rowcount == 1
+
+    def queue_items(self, *, status: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        allowed = {"pending", "running", "completed", "failed", "approval_required", "unsupported"}
+        if status is not None and status not in allowed:
+            raise ValueError("invalid queue status")
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            if status is None:
+                rows = db.execute(
+                    "SELECT * FROM mission_queue ORDER BY id DESC LIMIT ?", (limit,)
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT * FROM mission_queue WHERE status = ? ORDER BY id DESC LIMIT ?",
+                    (status, limit),
+                ).fetchall()
+            return [dict(row) for row in rows]
