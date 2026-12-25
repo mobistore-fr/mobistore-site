@@ -73,5 +73,5 @@ import pytest
 @pytest.mark.parametrize("limit", [True, 1.5, "10", None])
 def test_recent_rejects_non_integer_limit(tmp_path, limit):
     store = MissionStore(tmp_path / "state.sqlite3")
-    with pytest.raises(TypeError, match="limit must be an integer"):
+    with pytest.raises(ValueError, match="integer between 1 and 100"):
         store.recent(limit)
