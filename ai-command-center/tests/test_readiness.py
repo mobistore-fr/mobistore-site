@@ -8,7 +8,7 @@ def test_readiness_reports_local_components_and_optional_notion_secret(tmp_path)
 
     assert report.ready is True
     assert [check.name for check in report.checks] == [
-        "agent_registry", "safe_engine", "sqlite_store", "notion_credentials"
+        "agent_registry", "safe_engine", "sqlite_store", "notion_credentials", "model_provider"
     ]
     notion = report.checks[-1]
     assert notion.ready is False
@@ -37,3 +37,17 @@ def test_readiness_rejects_invalid_components(tmp_path):
         assert "engine must be a MissionEngine" in str(exc)
     else:
         raise AssertionError("invalid engine should be rejected")
+
+
+def test_readiness_detects_model_provider_configuration(tmp_path):
+    store = MissionStore(tmp_path / "model-readiness.sqlite3")
+    report = build_readiness_report(
+        MissionEngine(),
+        store,
+        environ={"OPENAI_API_KEY": "secret", "OPENAI_MODEL": "model-name"},
+    )
+
+    model_check = next(check for check in report.checks if check.name == "model_provider")
+    assert model_check.ready is True
+    assert model_check.required is False
+    assert "secret" not in repr(report)
