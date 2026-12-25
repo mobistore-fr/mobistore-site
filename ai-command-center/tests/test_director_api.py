@@ -333,3 +333,50 @@ def test_revoked_digest_is_rejected_after_configuration_rotation(tmp_path):
     )
     rejected = call(revoked_app, token=token, payload={"message": "Must be rejected"})
     assert rejected["status"] == "401 Unauthorized"
+
+
+
+def test_api_token_configuration_caps_count_and_reserves_local_owner():
+    import pytest
+    from command_center.director_api import DirectorAPIConfigError
+
+    runtime = AgentRuntime(ModelGateway(StubModelProvider()))
+    with pytest.raises(DirectorAPIConfigError, match="Too many"):
+        DirectorAPI(
+            api_token=None,
+            api_tokens={
+                f"owner-{i}": hashlib.sha256(f"high entropy test token number {i}".encode()).hexdigest()
+                for i in range(101)
+            },
+            runtime=runtime,
+        )
+
+    with pytest.raises(DirectorAPIConfigError, match="non-reserved"):
+        DirectorAPI(
+            api_token=TOKEN,
+            api_tokens={
+                "local-owner": hashlib.sha256(b"another distinct high entropy token").hexdigest()
+            },
+            runtime=runtime,
+        )
+
+
+def test_api_rejects_oversized_bearer_and_non_string_content_type():
+    app = make_app()
+    oversized = call(app, token="x" * 513)
+    assert oversized["status"] == "401 Unauthorized"
+
+    body = b'{"message":"bonjour"}'
+    environ = {
+        "REQUEST_METHOD": "POST",
+        "PATH_INFO": "/v1/director/message",
+        "CONTENT_LENGTH": str(len(body)),
+        "CONTENT_TYPE": None,
+        "wsgi.input": io.BytesIO(body),
+        "HTTP_AUTHORIZATION": "Bearer " + TOKEN,
+    }
+    result = {}
+    def start_response(status, headers):
+        result["status"] = status
+    app(environ, start_response)
+    assert result["status"] == "415 Unsupported Media Type"
