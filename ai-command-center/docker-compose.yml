@@ -15,6 +15,29 @@ services:
     # Add provider credentials only through the host's secret manager.
     # No external model provider is configured by this default image.
 
+  command-center-whatsapp-webhook:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mobistore-whatsapp-webhook
+    restart: unless-stopped
+    init: true
+    profiles: ["whatsapp"]
+    volumes:
+      - command-center-data:/app/data
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_ALLOWED_SENDER: ${WHATSAPP_ALLOWED_SENDER:-}
+      WHATSAPP_INBOX_DATABASE: /app/data/command_center.sqlite3
+      WHATSAPP_WEBHOOK_HOST: 0.0.0.0
+      WHATSAPP_WEBHOOK_PORT: "8080"
+    command: ["command-center-whatsapp-webhook"]
+    # Loopback only: terminate public HTTPS at a separately managed reverse proxy.
+
   command-center-whatsapp-worker:
     build:
       context: .
