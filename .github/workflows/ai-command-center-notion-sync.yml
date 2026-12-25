@@ -1,6 +1,12 @@
 name: Scheduled Notion read-only sync
 
 on:
+  push:
+    branches:
+      - ai-command-center/setup
+    paths:
+      - 'ai-command-center/**'
+      - '.github/workflows/ai-command-center-notion-sync.yml'
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
