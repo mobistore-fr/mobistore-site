@@ -34,12 +34,13 @@ Cette fonction effectue un appel réseau réel et peut envoyer un message réel.
 - L'API WhatsApp, le fournisseur de modèle et l'hébergement peuvent entraîner des coûts.
 - Le code ne prouve pas qu'un compte Meta est configuré ni qu'un message a été livré.
 
-## Prochaines étapes techniques
+## Étapes restantes avant une activation réelle
 
-1. Ajouter un consommateur de l'inbox avec états atomiques et reprise après panne.
-2. Connecter explicitement le consommateur au runtime Directeur IA, avec fournisseur IA facultatif et contrôles de politique.
-3. Préparer une API HTTPS authentifiée pour l'interface ChatGPT / GPT Action souhaitée.
-4. Déployer uniquement après configuration du compte Meta et des secrets côté hébergeur.
+1. Déployer le webhook sur une URL HTTPS publique et partager le même fichier SQLite persistant avec le worker.
+2. Configurer les secrets Meta et OpenAI dans le gestionnaire de secrets de l'hébergeur.
+3. Vérifier les tests, les coûts du modèle, les expéditeurs autorisés et les journaux avant d'activer le profil Docker `whatsapp`.
+4. Garder l'envoi sortant désactivé tant qu'un circuit d'approbation explicite n'est pas défini.
+5. Raccorder séparément l'API du Directeur à l'interface ChatGPT après déploiement HTTPS.
 
 
 ## Traitement inbox → Directeur IA (brouillon uniquement)
