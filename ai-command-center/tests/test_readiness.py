@@ -10,7 +10,7 @@ def test_readiness_reports_local_components_and_optional_notion_secret(tmp_path)
     assert [check.name for check in report.checks] == [
         "agent_registry", "safe_engine", "sqlite_store", "notion_credentials", "model_provider"
     ]
-    notion = report.checks[-1]
+    notion = next(check for check in report.checks if check.name == "notion_credentials")
     assert notion.ready is False
     assert notion.required is False
     assert "NOTION_API_KEY" in notion.detail
@@ -25,7 +25,8 @@ def test_readiness_never_exposes_notion_secret(tmp_path):
     )
 
     assert report.ready is True
-    assert report.checks[-1].ready is True
+    notion = next(check for check in report.checks if check.name == "notion_credentials")
+    assert notion.ready is True
     assert secret not in repr(report)
 
 
