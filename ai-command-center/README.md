@@ -201,3 +201,26 @@ Voir [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md) pour le plan complet.
 ## Envoi WhatsApp sortant
 
 Le module whatsapp_sender fournit un client minimal WhatsApp Cloud API. Il n'envoie rien automatiquement : un appel explicite à WhatsAppCloudSender.send_text() est nécessaire. Les paramètres WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID et WHATSAPP_GRAPH_API_VERSION restent côté serveur. Les tests simulent l'API et n'envoient aucun message réel. Le routage automatique de l'inbox vers le Directeur IA reste à construire.
+
+
+## Traitement contrôlé de l'inbox WhatsApp
+
+Le module `whatsapp_processor.py` permet à un worker applicatif de réclamer un message en attente, de le transmettre au rôle Directeur via `AgentRuntime`, puis de sauvegarder un brouillon de réponse dans SQLite. Les états `pending`, `running`, `processed` et `failed` sont conservés dans l'inbox. Le traitement ne déclenche aucun envoi WhatsApp et n'exécute aucune action externe. Le texte entrant est explicitement traité comme une donnée non fiable ; les opérations sensibles restent soumises à une approbation par un canal de confiance.
+
+Exemple d'utilisation locale avec un fournisseur déjà configuré :
+
+```python
+from command_center.agent_runtime import AgentRuntime
+from command_center.model_gateway import ModelGateway
+from command_center.openai_provider import OpenAIResponsesProvider
+from command_center.whatsapp_webhook import WhatsAppInbox
+from command_center.whatsapp_processor import WhatsAppMessageProcessor
+
+inbox = WhatsAppInbox("data/command_center.sqlite3")
+runtime = AgentRuntime(ModelGateway(OpenAIResponsesProvider()))
+processor = WhatsAppMessageProcessor(inbox, runtime)
+result = processor.process_next()
+print(result)
+```
+
+Cet exemple déclenche un appel réel au fournisseur OpenAI si les variables d'environnement sont présentes et peut entraîner des coûts API. Les tests utilisent un fournisseur simulé. Le processeur ne répond pas automatiquement sur WhatsApp.
