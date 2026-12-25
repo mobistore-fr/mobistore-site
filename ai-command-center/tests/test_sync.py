@@ -1,4 +1,4 @@
-from command_center.sync import sync_sources
+from command_center.sync import _fetch_all, sync_sources
 from command_center.storage import MissionStore
 
 
@@ -7,7 +7,7 @@ class FakeNotionClient:
         self.called = []
 
     def query_data_source(self, source_id, *, page_size=50, start_cursor=None):
-        self.called.append(source_id)
+        self.called.append((source_id, start_cursor))
         return {"results": [{"id": source_id}], "has_more": False}
 
 
@@ -21,3 +21,55 @@ def test_sync_reads_all_sources_and_persists_snapshots(tmp_path):
     rows = store.recent(100)
     assert len(rows) == len(DATA_SOURCES)
     assert all(row["action"] == "notion_read_sync" for row in rows)
+
+
+class PaginatedFakeClient:
+    def __init__(self):
+        self.cursors = []
+
+    def query_data_source(self, source_id, *, page_size=100, start_cursor=None):
+        self.cursors.append(start_cursor)
+        if start_cursor is None:
+            return {
+                "results": [{"id": "first"}],
+                "has_more": True,
+                "next_cursor": "cursor-2",
+            }
+        return {
+            "results": [{"id": "second"}],
+            "has_more": False,
+            "next_cursor": None,
+        }
+
+
+def test_fetch_all_follows_notion_cursor_until_complete():
+    client = PaginatedFakeClient()
+    rows, partial = _fetch_all(client, "source")
+    assert [row["id"] for row in rows] == ["first", "second"]
+    assert partial is False
+    assert client.cursors == [None, "cursor-2"]
+
+
+def test_fetch_all_marks_max_page_limit_as_partial():
+    class EndlessClient:
+        def query_data_source(self, source_id, *, page_size=100, start_cursor=None):
+            return {
+                "results": [{"id": start_cursor or "first"}],
+                "has_more": True,
+                "next_cursor": "next-" + (start_cursor or "first"),
+            }
+
+    rows, partial = _fetch_all(EndlessClient(), "source", max_pages=2)
+    assert len(rows) == 2
+    assert partial is True
+
+
+def test_fetch_all_rejects_missing_cursor():
+    import pytest
+
+    class BrokenClient:
+        def query_data_source(self, source_id, *, page_size=100, start_cursor=None):
+            return {"results": [], "has_more": True, "next_cursor": None}
+
+    with pytest.raises(RuntimeError, match="next_cursor"):
+        _fetch_all(BrokenClient(), "source")
