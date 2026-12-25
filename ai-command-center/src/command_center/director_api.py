@@ -4,6 +4,7 @@ The WSGI app is deliberately inert until explicitly served and called.
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
@@ -40,17 +41,18 @@ class DirectorAPI:
             raise TypeError("runtime must be an AgentRuntime")
         self._api_tokens = {}
         if api_token is not None:
-            self._api_tokens["local-owner"] = api_token
+            self._api_tokens["local-owner"] = hashlib.sha256(api_token.encode("utf-8")).hexdigest()
         if api_tokens is not None:
             if not isinstance(api_tokens, dict) or not api_tokens:
                 raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKENS_JSON must be a non-empty object")
             configured_values = list(self._api_tokens.values())
             for principal, token in api_tokens.items():
                 if (not isinstance(principal, str) or not principal.strip() or len(principal) > 128
-                        or not isinstance(token, str) or len(token) < 32):
-                    raise DirectorAPIConfigError("Each API principal needs a name and a token of at least 32 characters")
+                        or not isinstance(token, str) or len(token) != 64
+                        or any(char not in "0123456789abcdef" for char in token)):
+                    raise DirectorAPIConfigError("Each API principal needs a lowercase SHA-256 token digest")
                 if token in configured_values:
-                    raise DirectorAPIConfigError("API bearer tokens must be unique per principal")
+                    raise DirectorAPIConfigError("API token digests must be unique per principal")
                 configured_values.append(token)
                 self._api_tokens[principal] = token
         self.runtime = runtime
@@ -82,8 +84,9 @@ class DirectorAPI:
         presented = authorization[7:] if isinstance(authorization, str) and authorization.startswith("Bearer ") else ""
         owner_id = None
         if presented:
-            for principal, configured_token in self._api_tokens.items():
-                if hmac.compare_digest(presented.encode("utf-8"), configured_token.encode("utf-8")):
+            presented_digest = hashlib.sha256(presented.encode("utf-8")).hexdigest()
+            for principal, configured_digest in self._api_tokens.items():
+                if hmac.compare_digest(presented_digest, configured_digest):
                     owner_id = principal
         if owner_id is None:
             return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
