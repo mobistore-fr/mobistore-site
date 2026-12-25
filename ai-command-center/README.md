@@ -26,13 +26,13 @@ commerciales externes.
 - `orchestrator.py` : validation des missions et autorisations.
 - `policy.py` : classification des risques, refus par défaut.
 - `engine.py` : exécution des handlers autorisés et capture des erreurs.
-- `coordinator.py` : liaison entre exécution des missions et historique SQLite.
+- `coordinator.py` : liaison entre exécution des missions, historique et traitement de la file.
 - `dashboard.py` : instantané de supervision en lecture seule (volumes, statuts et missions récentes).
 - `readiness.py` : diagnostics locaux non intrusifs et contrôle de présence des identifiants Notion.
 - `model_gateway.py` : contrat indépendant du fournisseur de modèle et adaptateur simulé pour les tests.
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `audit.py` : journal d'audit JSONL.
-- `storage.py` : persistance SQLite et historique des missions.
+- `storage.py` : persistance SQLite, historique et file de missions durable.
 - `notion_client.py` : client REST Notion minimal.
 - `sync.py` / `sync_cli.py` : synchronisation Notion en lecture seule.
 - `tests/` : tests unitaires et tests de régression.
@@ -144,3 +144,13 @@ command-center-status --database data/command_center.sqlite3
 
 La commande ne contacte aucun service externe, ne lance aucune mission et ne
 modifie pas Notion. Elle peut servir de base à un futur endpoint de supervision.
+
+## File de missions durable
+
+Le coordinateur peut placer une mission en attente avec `enqueue()`, puis
+traiter une seule mission à la fois avec `process_next()`. La prise en charge
+est atomique dans SQLite pour éviter que deux workers ne revendiquent la même
+mission. Chaque mission passe ensuite par le moteur de sécurité habituel :
+les actions sensibles restent bloquées et sont enregistrées comme telles.
+Le CLI et l'instantané de supervision exposent les nombres de missions en
+attente et en cours.
