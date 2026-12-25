@@ -36,6 +36,7 @@ commerciales externes.
 - `openai_provider.py` : adaptateur OpenAI Responses API, configuré uniquement par variables d'environnement.
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `whatsapp_webhook.py` : vérification Meta et réception sécurisée de messages texte dans une inbox SQLite.
+- `director_api.py` : API Bearer-authentifiée pour le Directeur, réponses brouillons uniquement et schéma OpenAPI pour une future GPT Action.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite, historique, file durable et snapshots Notion structurés.
 - `notion_client.py` : client REST Notion minimal.
