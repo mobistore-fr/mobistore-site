@@ -1,0 +1,75 @@
+"""Non-invasive readiness diagnostics for local command-center components."""
+from dataclasses import dataclass
+import os
+from collections.abc import Mapping
+
+from .agents import AGENTS
+from .engine import MissionEngine
+from .storage import MissionStore
+
+
+@dataclass(frozen=True)
+class ReadinessCheck:
+    name: str
+    ready: bool
+    required: bool
+    detail: str
+
+
+@dataclass(frozen=True)
+class ReadinessReport:
+    ready: bool
+    checks: tuple[ReadinessCheck, ...]
+
+
+def build_readiness_report(
+    engine: MissionEngine,
+    store: MissionStore,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> ReadinessReport:
+    """Check local wiring and credential presence without making network calls."""
+    if not isinstance(engine, MissionEngine):
+        raise TypeError("engine must be a MissionEngine")
+    if not isinstance(store, MissionStore):
+        raise TypeError("store must be a MissionStore")
+
+    environment = os.environ if environ is None else environ
+    checks: list[ReadinessCheck] = []
+
+    checks.append(ReadinessCheck(
+        "agent_registry",
+        len(AGENTS) == 7 and len({agent.key for agent in AGENTS}) == 7,
+        True,
+        f"{len(AGENTS)} unique specialist roles registered.",
+    ))
+    actions = engine.available_actions
+    checks.append(ReadinessCheck(
+        "safe_engine",
+        bool(actions),
+        True,
+        f"{len(actions)} explicitly registered safe action(s).",
+    ))
+
+    try:
+        store.count_by_status()
+    except Exception as exc:
+        checks.append(ReadinessCheck(
+            "sqlite_store", False, True, f"SQLite check failed: {type(exc).__name__}."
+        ))
+    else:
+        checks.append(ReadinessCheck(
+            "sqlite_store", True, True, "SQLite mission history is readable."
+        ))
+
+    notion_configured = bool(environment.get("NOTION_API_KEY", "").strip())
+    checks.append(ReadinessCheck(
+        "notion_credentials",
+        notion_configured,
+        False,
+        "Notion credential is configured." if notion_configured
+        else "Notion sync is unavailable until NOTION_API_KEY is configured.",
+    ))
+
+    required_ready = all(check.ready for check in checks if check.required)
+    return ReadinessReport(required_ready, tuple(checks))
