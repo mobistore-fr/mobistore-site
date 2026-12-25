@@ -36,3 +36,42 @@ def test_runtime_rejects_non_string_prompt():
 def test_runtime_requires_model_gateway():
     with pytest.raises(TypeError, match="ModelGateway"):
         AgentRuntime(object())
+
+
+def test_runtime_dispatches_a_validated_multi_agent_panel():
+    runtime = AgentRuntime(ModelGateway(StubModelProvider("Panel response")))
+    results = runtime.invoke_many([
+        ("business", "Assess opportunity"),
+        ("finance", "Assess costs"),
+        ("quality", "Review risks"),
+    ])
+
+    assert [result.agent for result in results] == ["business", "finance", "quality"]
+    assert all(result.response.text == "Panel response" for result in results)
+
+
+def test_runtime_validates_entire_panel_before_any_provider_call():
+    class CountingProvider:
+        def __init__(self):
+            self.calls = 0
+
+        def generate(self, request):
+            self.calls += 1
+            return ModelResponse("ok", "test", "test")
+
+    from command_center.model_gateway import ModelResponse
+
+    provider = CountingProvider()
+    runtime = AgentRuntime(ModelGateway(provider))
+    with pytest.raises(KeyError, match="Unknown agent"):
+        runtime.invoke_many([
+            ("research", "Valid first prompt"),
+            ("unknown", "Invalid second prompt"),
+        ])
+    assert provider.calls == 0
+
+
+def test_runtime_rejects_malformed_panel_assignment():
+    runtime = AgentRuntime(ModelGateway(StubModelProvider()))
+    with pytest.raises(TypeError, match="assignment"):
+        runtime.invoke_many([("research", "Valid"), "malformed"])
