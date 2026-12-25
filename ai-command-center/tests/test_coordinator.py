@@ -119,7 +119,9 @@ def test_coordinator_does_not_execute_invalid_queue_mission(tmp_path):
     store.enqueue(agent="unknown", action="prepare_report", objective="Invalid agent")
     coordinator = MissionCoordinator(MissionEngine(), store)
 
-    with pytest.raises(KeyError, match="Unknown agent"):
-        coordinator.process_next()
+    result = coordinator.process_next()
 
-    assert store.queue_items(status="running")
+    assert result.status == "failed"
+    assert "KeyError" in result.message
+    assert store.queue_items(status="failed")
+    assert coordinator.process_next() is None
