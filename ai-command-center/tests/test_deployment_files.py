@@ -11,7 +11,7 @@ def test_docker_image_runs_as_non_root_and_persists_data():
     assert "USER commandcenter" in dockerfile
     assert 'VOLUME ["/app/data"]' in dockerfile
     assert "command-center-worker" in dockerfile
-    assert "pip install --no-cache-dir ." in dockerfile
+    assert 'pip install --no-cache-dir ".[production]"' in dockerfile
 
 
 def test_compose_service_restarts_and_uses_persistent_volume():
