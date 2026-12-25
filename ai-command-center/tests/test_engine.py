@@ -64,3 +64,12 @@ def test_audit_timestamp_cannot_be_overridden_by_event(tmp_path):
     assert event["timestamp"] != "forged"
     # The generated timestamp must be parseable as an ISO-8601 datetime.
     datetime.fromisoformat(event["timestamp"])
+
+
+@pytest.mark.parametrize("handler_result", [None, 42, "", "   "])
+def test_engine_rejects_invalid_handler_results(tmp_path, handler_result):
+    engine = MissionEngine(audit_path=tmp_path / "events.jsonl")
+    engine.register_handler("prepare_report", lambda mission: handler_result)
+    result = engine.run(Mission("research", "prepare_report", "Validate handler output"))
+    assert result.status == "failed"
+    assert "Handler failed:" in result.message
