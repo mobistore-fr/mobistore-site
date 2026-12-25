@@ -30,6 +30,7 @@ commerciales externes.
 - `dashboard.py` : instantané de supervision en lecture seule (volumes, statuts et missions récentes).
 - `readiness.py` : diagnostics locaux non intrusifs et contrôle de présence des identifiants Notion.
 - `model_gateway.py` : contrat indépendant du fournisseur de modèle et adaptateur simulé pour les tests.
+- `openai_provider.py` : adaptateur OpenAI Responses API, configuré uniquement par variables d'environnement.
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite, historique, file durable et snapshots Notion structurés.
@@ -175,3 +176,26 @@ dans une table dédiée `notion_snapshots`, distincte de l'historique des
 missions. Le diagnostic de supervision expose les métadonnées du dernier
 snapshot par source (date, nombre de lignes et indicateur partiel), sans
 modifier les données de Notion.
+
+### Activer le fournisseur OpenAI (facultatif)
+
+Le dépôt contient maintenant un adaptateur vers l'API Responses. Il lit
+`OPENAI_API_KEY` et `OPENAI_MODEL` depuis l'environnement ; aucun secret
+n'est intégré au code. Exemple d'assemblage :
+
+```python
+from command_center import (
+    AgentRuntime,
+    ModelGateway,
+    OpenAIResponsesProvider,
+)
+
+runtime = AgentRuntime(ModelGateway(OpenAIResponsesProvider()))
+answer = runtime.invoke("research", "Analyze the current task")
+print(answer.response.text)
+```
+
+L'appel réel n'a lieu que lorsque `invoke()` est exécuté avec des identifiants
+et un modèle configurés. Il peut générer des coûts API selon le compte et le
+modèle choisis. Le worker de file par défaut ne déclenche pas automatiquement
+des appels IA : cette activation reste explicite dans l'application.
