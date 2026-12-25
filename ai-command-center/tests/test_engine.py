@@ -84,3 +84,11 @@ def test_engine_rejects_invalid_handler_action_names(action):
 def test_engine_rejects_non_callable_handlers():
     with pytest.raises(TypeError, match="callable"):
         MissionEngine().register_handler("prepare_report", "not callable")
+
+
+def test_engine_exposes_only_registered_action_names():
+    engine = MissionEngine()
+    assert engine.available_actions == ("prepare_report",)
+    engine.register_handler("prepare_report", lambda mission: "ready")
+    assert engine.available_actions == ("prepare_report",)
+    assert isinstance(engine.available_actions, tuple)
