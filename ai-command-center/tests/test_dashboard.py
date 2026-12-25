@@ -42,3 +42,17 @@ def test_snapshot_propagates_invalid_history_limit(tmp_path):
     store = MissionStore(tmp_path / "missions.sqlite3")
     with pytest.raises(ValueError, match="limit must be an integer"):
         build_snapshot(store, recent_limit=0)
+
+
+def test_dashboard_reports_pending_and_running_queue_counts(tmp_path):
+    store = MissionStore(tmp_path / "queue-dashboard.sqlite3")
+    store.enqueue(agent="research", action="prepare_report", objective="Pending")
+    second = store.enqueue(agent="finance", action="prepare_report", objective="Running")
+    claimed = store.claim_next()
+    assert claimed["id"] == 1
+
+    snapshot = build_snapshot(store)
+
+    assert snapshot.pending_queue_items == 1
+    assert snapshot.running_queue_items == 1
+    assert snapshot.queue_counts_by_status == {"pending": 1, "running": 1}
