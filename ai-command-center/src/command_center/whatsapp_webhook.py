@@ -106,6 +106,22 @@ class WhatsAppInbox:
             )
             return cursor.rowcount == 1
 
+    def requeue_stale(self, *, older_than_seconds: int = 900) -> int:
+        """Return abandoned running messages to pending after a worker crash."""
+        if not isinstance(older_than_seconds, int) or isinstance(older_than_seconds, bool) or older_than_seconds < 1:
+            raise ValueError("older_than_seconds must be a positive integer")
+        from datetime import timedelta
+        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=older_than_seconds)).isoformat()
+        with sqlite3.connect(self.path, timeout=10) as db:
+            db.execute("PRAGMA busy_timeout = 10000")
+            cursor = db.execute(
+                """UPDATE whatsapp_inbox
+                   SET status = 'pending', error = '', result = ''
+                   WHERE status = 'running' AND received_at < ?""",
+                (cutoff,),
+            )
+            return cursor.rowcount
+
     def list_messages(self, *, status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise ValueError("limit must be an integer between 1 and 100")
