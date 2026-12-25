@@ -9,19 +9,45 @@ from .notion_sources import DATA_SOURCES
 from .storage import MissionStore
 
 
-def _fetch_all(client: NotionClient, source_id: str, *, max_pages: int = 1000) -> tuple[list[dict], bool]:
+def _fetch_all(
+    client: NotionClient, source_id: str, *, max_pages: int = 1000
+) -> tuple[list[dict], bool]:
+    if not isinstance(max_pages, int) or isinstance(max_pages, bool) or max_pages < 1:
+        raise ValueError("max_pages must be a positive integer")
+
     rows: list[dict] = []
     cursor = None
+    seen_cursors: set[str] = set()
     for _ in range(max_pages):
         response = client.query_data_source(
             source_id, page_size=100, start_cursor=cursor
         )
-        rows.extend(response.get("results", []))
-        if not response.get("has_more", False):
+        if not isinstance(response, dict):
+            raise TypeError("Notion query response must be an object")
+
+        page_rows = response.get("results")
+        if not isinstance(page_rows, list):
+            raise TypeError("Notion query results must be a list")
+        if any(not isinstance(row, dict) for row in page_rows):
+            raise TypeError("Each Notion query result must be an object")
+        rows.extend(page_rows)
+
+        has_more = response.get("has_more", False)
+        if not isinstance(has_more, bool):
+            raise TypeError("Notion has_more must be a boolean")
+        if not has_more:
             return rows, False
-        cursor = response.get("next_cursor")
-        if not cursor:
-            raise RuntimeError("Notion indicated more results but returned no next_cursor")
+
+        next_cursor = response.get("next_cursor")
+        if not isinstance(next_cursor, str) or not next_cursor.strip():
+            raise RuntimeError(
+                "Notion indicated more results but returned no valid next_cursor"
+            )
+        if next_cursor in seen_cursors or next_cursor == cursor:
+            raise RuntimeError("Notion pagination cursor repeated; stopping to avoid a loop")
+        seen_cursors.add(next_cursor)
+        cursor = next_cursor
+
     return rows, True
 
 
