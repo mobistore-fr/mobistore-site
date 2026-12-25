@@ -1,5 +1,6 @@
 const MAX_BODY_BYTES = 32_000;
 const MAX_MESSAGE_CHARS = 12_000;
+const PROVIDER_TIMEOUT_MS = 20_000;
 const SYSTEM_PROMPT = [
   "Tu es le Directeur IA du centre de commande. Réponds en français, de façon concrète et structurée.",
   "Analyse la demande, propose les étapes et signale les blocages.",
@@ -53,8 +54,12 @@ async function handleDirector(request, env) {
     return jsonResponse(415, { error: "content_type_must_be_json" });
   }
 
-  const declaredLength = Number(request.headers.get("content-length") || "0");
-  if (declaredLength > MAX_BODY_BYTES) {
+  const rawLength = request.headers.get("content-length");
+  const declaredLength = rawLength === null ? null : Number(rawLength);
+  if (declaredLength !== null && (!Number.isSafeInteger(declaredLength) || declaredLength < 0)) {
+    return jsonResponse(400, { error: "invalid_content_length" });
+  }
+  if (declaredLength !== null && declaredLength > MAX_BODY_BYTES) {
     return jsonResponse(413, { error: "body_too_large" });
   }
 
@@ -96,7 +101,8 @@ async function handleDirector(request, env) {
         model: env.OPENAI_MODEL,
         instructions: SYSTEM_PROMPT,
         input: prompt,
-        max_output_tokens: 1200
+        max_output_tokens: 1200,
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
       })
     });
   } catch {
