@@ -28,3 +28,14 @@ La mémoire SQLite possède maintenant un `owner_id` par message. L'API peut ass
 ## Garde-fous
 
 La séparation par propriétaire est implémentée pour les conversations API, mais les tokens statiques ne constituent pas une authentification complète des utilisateurs. Garder l'API privée jusqu'à l'ajout du cycle de vie des comptes/tokens, à l'audit et à la validation complète. Aucun déploiement n'est autorisé par cette modification.
+
+## Contrôles d'exploitation à appliquer avant exposition réseau
+
+- **Limitation de débit obligatoire** : l'application WSGI ne possède pas de limiteur intégré. Le reverse proxy doit limiter les requêtes sur `/v1/director/message` par IP et, si possible, par identité authentifiée. Valeur de départ à ajuster après mesure : 10 requêtes/minute avec un petit burst, avec réponse `429` et en-tête `Retry-After`. Ne pas appliquer cette limite à `/health` de la même façon.
+- **Taille et délais** : conserver les limites applicatives de 32 Ko par corps, 12 000 caractères par message, 20 messages d'historique et 12 000 caractères d'historique. Le fournisseur Python a un délai réseau configurable (60 secondes par défaut); le Worker Cloudflare utilise 20 secondes.
+- **Confidentialité des journaux** : désactiver la journalisation des corps HTTP et des en-têtes Authorization au proxy, à l'APM et dans les outils de suivi. Les identifiants de requête peuvent être conservés, mais pas les prompts, réponses, clés ou tokens.
+- **Rétention SQLite** : aucune purge automatique n'est implémentée. Avant production, fixer une durée de conservation, une procédure de sauvegarde chiffrée, une procédure d'effacement vérifiable et un contrôle d'accès au fichier SQLite et à ses sauvegardes.
+- **Reprises et facturation** : aucun mécanisme d'idempotence HTTP n'est implémenté. Une répétition de requête après un délai d'attente ou une erreur de stockage peut provoquer un nouvel appel modèle facturable. Le client doit éviter les répétitions automatiques agressives; ajouter une clé d'idempotence persistante avant un usage à fort volume.
+- **Worker Cloudflare** : le contrôle Bearer et les limites de corps/délai sont présents, mais aucune mémoire conversationnelle, aucun contrôle anti-abus applicatif ni action externe n'est disponible. Configurer une règle de limitation de débit côté Cloudflare si le produit et le plan le permettent; vérifier son fonctionnement avec des tests avant ouverture.
+
+Ces mesures sont des exigences de déploiement, pas des protections toutes déjà actives. L'API et le Worker restent non déployés et doivent rester privés jusqu'à validation de ces contrôles.
