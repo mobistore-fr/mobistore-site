@@ -56,14 +56,7 @@ class MissionCoordinator:
         if item is None:
             return None
         mission = Mission(item["agent"], item["action"], item["objective"])
-        result = self.engine.run(mission)
-        self.store.save(
-            agent=mission.agent,
-            action=mission.action,
-            objective=mission.objective,
-            status=result.status,
-            result=result.message,
-        )
+        result = self.run(mission)
         self.store.finish_queued(item["id"], status=result.status, result=result.message)
         return result
 
