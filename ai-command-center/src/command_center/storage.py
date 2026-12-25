@@ -1,6 +1,6 @@
 """Persistent local mission history and queue backed by SQLite."""
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -174,3 +174,23 @@ class MissionStore:
                 "SELECT status, COUNT(*) FROM mission_queue GROUP BY status"
             ).fetchall()
             return {str(status): int(count) for status, count in rows}
+
+    def requeue_stale(self, *, older_than_seconds: int = 900) -> int:
+        """Return abandoned running items to pending after a worker crash."""
+        if (
+            not isinstance(older_than_seconds, int)
+            or isinstance(older_than_seconds, bool)
+            or older_than_seconds < 1
+        ):
+            raise ValueError("older_than_seconds must be a positive integer")
+        cutoff = (datetime.now(timezone.utc) - timedelta(
+            seconds=older_than_seconds
+        )).isoformat()
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE mission_queue
+                   SET status = 'pending', result = '', updated_at = ?
+                   WHERE status = 'running' AND updated_at < ?""",
+                (datetime.now(timezone.utc).isoformat(), cutoff),
+            )
+            return cursor.rowcount
