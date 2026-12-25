@@ -1,0 +1,12 @@
+name = "mobistore-director-api"
+main = "src/index.js"
+compatibility_date = "2026-12-25"
+workers_dev = true
+
+[observability]
+enabled = true
+
+# Configure secrets with Wrangler or the Cloudflare dashboard:
+# COMMAND_CENTER_API_TOKEN
+# OPENAI_API_KEY
+# OPENAI_MODEL (can be a non-secret environment variable)
