@@ -62,3 +62,37 @@ docker compose logs -f command-center-whatsapp-worker
 ```
 
 Le profil Compose démarre aussi le webhook, les deux services partageant le volume `command-center-data`. Le webhook est publié uniquement sur `127.0.0.1:8080` ; configurer un reverse proxy HTTPS public vers ce port avant de renseigner l'URL dans Meta. Chaque message traité déclenche un appel au modèle OpenAI, susceptible d'être facturé. Le worker ne fait aucun envoi sortant.
+
+
+## Déploiement sécurisé de l'API du Directeur
+
+Le service API est séparé du worker existant et reste désactivé par défaut. L'image Docker inclut Gunicorn ; Compose publie le port API uniquement sur `127.0.0.1:8090`.
+
+Sur l'hôte, créer un fichier `.env` local non versionné contenant les variables requises :
+
+- `COMMAND_CENTER_API_TOKEN` : secret aléatoire de 32 caractères ou plus.
+- `OPENAI_API_KEY` : clé API du fournisseur, conservée côté serveur.
+- `OPENAI_MODEL` : identifiant de modèle disponible sur le compte API.
+
+Génération d'un token sur Linux : `openssl rand -hex 32`. Ne jamais transmettre ce secret dans Git, une issue ou une conversation.
+
+Démarrage volontaire :
+
+```bash
+docker compose --profile director-api up -d --build command-center-director-api
+docker compose logs -f command-center-director-api
+```
+
+Le reverse proxy HTTPS public doit acheminer les requêtes vers `127.0.0.1:8090`, activer TLS, limiter le débit, limiter la taille des corps et appliquer des délais raisonnables. Ne jamais exposer directement le port Gunicorn. Le health check `GET /health` ne révèle que `{"status":"ok"}`. Le schéma GPT Action est `openapi/director-api.yaml` ; remplacer son URL de serveur par le vrai domaine HTTPS avant import dans l'éditeur ChatGPT.
+
+Pour lancer API et WhatsApp ensemble, après configuration des secrets Meta et OpenAI et du reverse proxy :
+
+```bash
+docker compose --profile director-api --profile whatsapp up -d --build command-center-director-api command-center-whatsapp-webhook command-center-whatsapp-worker
+```
+
+Le service WhatsApp écoute sur `127.0.0.1:8080` côté hôte et doit aussi être placé derrière le même reverse proxy HTTPS, sur le chemin webhook dédié. Le worker WhatsApp produit des brouillons seulement et n'envoie pas de réponses.
+
+## Conditions d'hébergement et coût
+
+Ces fichiers préparent le déploiement mais ne créent pas un serveur, un domaine, un certificat TLS, un compte Meta ou des secrets. Un hôte Docker avec stockage persistant est requis. Les offres gratuites peuvent suspendre les services ou effacer le stockage : elles ne garantissent pas un worker 24 h/24. Le coût zéro ne peut donc pas être garanti pour une disponibilité permanente. Les appels OpenAI sont facturés séparément.
