@@ -32,7 +32,7 @@ commerciales externes.
 - `model_gateway.py` : contrat indépendant du fournisseur de modèle et adaptateur simulé pour les tests.
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `audit.py` : journal d'audit JSONL.
-- `storage.py` : persistance SQLite, historique et file de missions durable.
+- `storage.py` : persistance SQLite, historique, file durable et snapshots Notion structurés.
 - `notion_client.py` : client REST Notion minimal.
 - `sync.py` / `sync_cli.py` : synchronisation Notion en lecture seule.
 - `tests/` : tests unitaires et tests de régression.
@@ -169,3 +169,9 @@ command-center-worker --database data/command_center.sqlite3 --audit-log data/au
 Le worker n'est pas un service permanent. Il peut être lancé par un ordonnanceur
 ou un service d'hébergement ultérieur. Chaque mission est toujours filtrée par
 la politique de sécurité du moteur ; les actions sensibles ne sont pas exécutées.
+
+Les données Notion synchronisées en lecture seule sont également conservées
+dans une table dédiée `notion_snapshots`, distincte de l'historique des
+missions. Le diagnostic de supervision expose les métadonnées du dernier
+snapshot par source (date, nombre de lignes et indicateur partiel), sans
+modifier les données de Notion.
