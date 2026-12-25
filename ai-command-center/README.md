@@ -250,8 +250,8 @@ command-center-whatsapp-worker --poll-seconds 5 --stale-after-seconds 900
 Le service Docker est volontairement désactivé par défaut et ne démarre qu'avec le profil explicite :
 
 ```bash
-docker compose --profile whatsapp up -d --build command-center-whatsapp-worker
+docker compose --profile whatsapp up -d --build command-center-whatsapp-webhook command-center-whatsapp-worker
 docker compose logs -f command-center-whatsapp-worker
 ```
 
-Le webhook et le worker doivent partager exactement le même fichier SQLite persistant. Le profil WhatsApp ne crée pas le compte Meta, ne configure pas le webhook public et n'active aucun envoi sortant. Ne pas lancer avant d'avoir configuré les secrets côté hôte et vérifié le partage du volume de données.
+Le profil démarre le webhook et le worker sur le même volume SQLite. Le webhook écoute sur le port hôte 127.0.0.1:8080 : un reverse proxy HTTPS public doit acheminer les requêtes Meta vers ce port. Le profil ne crée pas le compte Meta et n'active aucun envoi sortant. Ne pas lancer avant d'avoir configuré les secrets côté hôte et vérifié le partage du volume de données.
