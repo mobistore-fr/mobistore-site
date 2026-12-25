@@ -119,11 +119,10 @@ pas comme une panne du socle local.
 
 ## Contrat de connexion aux modèles IA
 
-`ModelGateway` définit une interface commune pour brancher ultérieurement un
-fournisseur de modèle. Le fournisseur simulé permet de tester les échanges sans
-appel réseau ni clé API. Aucun fournisseur externe n'est activé à ce stade ;
-les clés devront rester dans l'environnement d'exécution ou dans un gestionnaire
-de secrets, jamais dans le dépôt.
+`ModelGateway` définit une interface commune pour les fournisseurs de modèles.
+Un adaptateur simulé permet de tester les échanges sans réseau ; l'adaptateur
+OpenAI est disponible mais reste inactif tant que les variables d'environnement
+ne sont pas configurées. Les clés restent hors du dépôt.
 
 
 ## Routage des agents spécialisés
@@ -169,9 +168,11 @@ en attente par lancement :
 command-center-worker --database data/command_center.sqlite3 --audit-log data/audit.jsonl
 ```
 
-Le worker n'est pas un service permanent. Il peut être lancé par un ordonnanceur
-ou un service d'hébergement ultérieur. Chaque mission est toujours filtrée par
-la politique de sécurité du moteur ; les actions sensibles ne sont pas exécutées.
+Pour un worker en continu, ajoutez `--poll-seconds 30` à la commande. Le mode
+continu s'arrête proprement sur interruption du processus. Le worker ne fournit
+pas à lui seul un hébergement : il doit tourner sur une machine ou un conteneur
+maintenu en fonctionnement. Chaque mission passe par la politique de sécurité ;
+les actions sensibles ne sont pas exécutées.
 
 Les données Notion synchronisées en lecture seule sont également conservées
 dans une table dédiée `notion_snapshots`, distincte de l'historique des
