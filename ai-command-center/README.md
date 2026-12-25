@@ -76,7 +76,9 @@ print(coordinator.history(limit=10))
 ```
 
 Les missions bloquées sont également enregistrées dans l'historique. Une mission
-validée n'implique pas qu'une action externe a été exécutée.
+validée n'implique pas qu'une action externe a été exécutée. Le coordinateur
+accepte aussi des lots séquentiels avec validation de la forme de toutes les
+missions avant de commencer le lot.
 
 ## Instantané de supervision
 
