@@ -14,7 +14,7 @@ Le module `command_center.director_api` expose un endpoint WSGI authentifié par
 ## Configuration serveur
 
 Configurer côté serveur uniquement:
-- `COMMAND_CENTER_API_TOKEN`: secret aléatoire d'au moins 32 caractères pour le propriétaire local historique (facultatif si la table multi-principaux est configurée).\n- `COMMAND_CENTER_API_TOKENS_JSON`: facultatif, objet JSON `principal_id: bearer_token`, avec identifiants stables et un secret unique d'au moins 32 caractères par principal. Les secrets restent exclusivement côté serveur. Si les deux variables sont utilisées, le token historique correspond à `local-owner`.
+- `COMMAND_CENTER_API_TOKEN`: secret aléatoire d'au moins 32 caractères pour le propriétaire local historique (facultatif si la table multi-principaux est configurée).\n- `COMMAND_CENTER_API_TOKENS_JSON`: facultatif, objet JSON `principal_id: sha256_digest`, avec un digest SHA-256 hexadécimal minuscule de 64 caractères pour chaque token aléatoire (au moins 32 caractères d'entropie). L'API ne conserve que les digests et compare les empreintes en temps constant. Pour révoquer ou renouveler un token, retirer ou remplacer son digest dans la configuration serveur puis redémarrer le service. Les tokens bruts ne doivent jamais être stockés dans ce JSON, Git ou un frontend. Si les deux variables sont utilisées, le token historique correspond à `local-owner`.
 - `COMMAND_CENTER_API_HOST=127.0.0.1`
 - `COMMAND_CENTER_API_PORT=8090`
 - `OPENAI_API_KEY` et `OPENAI_MODEL` pour activer le modèle réel.
