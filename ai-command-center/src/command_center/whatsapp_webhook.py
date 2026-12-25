@@ -46,6 +46,13 @@ class WhatsAppInbox:
                 "CREATE INDEX IF NOT EXISTS idx_whatsapp_inbox_status_id "
                 "ON whatsapp_inbox(status, id)"
             )
+            columns = {row[1] for row in db.execute("PRAGMA table_info(whatsapp_inbox)")}
+            if "processed_at" not in columns:
+                db.execute("ALTER TABLE whatsapp_inbox ADD COLUMN processed_at TEXT")
+            if "result" not in columns:
+                db.execute("ALTER TABLE whatsapp_inbox ADD COLUMN result TEXT NOT NULL DEFAULT ''")
+            if "error" not in columns:
+                db.execute("ALTER TABLE whatsapp_inbox ADD COLUMN error TEXT NOT NULL DEFAULT ''")
 
     def save_message(self, *, message_id: str, sender: str, message_text: str) -> bool:
         """Insert a message once; False means Meta retried an existing message."""
@@ -61,6 +68,57 @@ class WhatsAppInbox:
                 (message_id, sender, message_text, datetime.now(timezone.utc).isoformat()),
             )
             return cursor.rowcount == 1
+
+    def claim_next(self) -> dict[str, Any] | None:
+        """Atomically claim the oldest pending inbound message."""
+        with sqlite3.connect(self.path, timeout=10) as db:
+            db.execute("PRAGMA busy_timeout = 10000")
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT id FROM whatsapp_inbox WHERE status = 'pending' ORDER BY id LIMIT 1"
+            ).fetchone()
+            if row is None:
+                return None
+            cursor = db.execute(
+                "UPDATE whatsapp_inbox SET status = 'running' WHERE id = ? AND status = 'pending'",
+                (row[0],),
+            )
+            if cursor.rowcount != 1:
+                return None
+            db.row_factory = sqlite3.Row
+            claimed = db.execute("SELECT * FROM whatsapp_inbox WHERE id = ?", (row[0],)).fetchone()
+            return dict(claimed)
+
+    def finish_message(self, message_row_id: int, *, result: str = "", error: str = "") -> bool:
+        """Mark a claimed message processed or failed; never sends a reply."""
+        if not isinstance(message_row_id, int) or isinstance(message_row_id, bool) or message_row_id < 1:
+            raise ValueError("message_row_id must be a positive integer")
+        if not isinstance(result, str) or not isinstance(error, str):
+            raise TypeError("result and error must be strings")
+        status = "failed" if error else "processed"
+        with sqlite3.connect(self.path, timeout=10) as db:
+            db.execute("PRAGMA busy_timeout = 10000")
+            cursor = db.execute(
+                """UPDATE whatsapp_inbox
+                   SET status = ?, result = ?, error = ?, processed_at = ?
+                   WHERE id = ? AND status = 'running'""",
+                (status, result, error, datetime.now(timezone.utc).isoformat(), message_row_id),
+            )
+            return cursor.rowcount == 1
+
+    def list_messages(self, *, status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        allowed = {"pending", "running", "processed", "failed"}
+        if status is not None and status not in allowed:
+            raise ValueError("invalid inbox status")
+        with sqlite3.connect(self.path, timeout=10) as db:
+            db.row_factory = sqlite3.Row
+            if status is None:
+                rows = db.execute("SELECT * FROM whatsapp_inbox ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            else:
+                rows = db.execute("SELECT * FROM whatsapp_inbox WHERE status = ? ORDER BY id DESC LIMIT ?", (status, limit)).fetchall()
+            return [dict(row) for row in rows]
 
 
 class WhatsAppWebhook:
