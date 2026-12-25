@@ -26,6 +26,7 @@ commerciales externes.
 - `orchestrator.py` : validation des missions et autorisations.
 - `policy.py` : classification des risques, refus par défaut.
 - `engine.py` : exécution des handlers autorisés et capture des erreurs.
+- `coordinator.py` : liaison entre exécution des missions et historique SQLite.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite et historique des missions.
 - `notion_client.py` : client REST Notion minimal.
@@ -52,6 +53,26 @@ Depuis ce dossier, avec Python 3.11 ou supérieur :
 python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
+
+## Utiliser le coordinateur de missions
+
+Le coordinateur relie le moteur sécurisé au stockage SQLite :
+
+```python
+from command_center import Mission, MissionCoordinator, MissionEngine, MissionStore
+
+coordinator = MissionCoordinator(
+    MissionEngine(), MissionStore("data/command_center.sqlite3")
+)
+result = coordinator.run(
+    Mission("research", "prepare_report", "Review supplier options")
+)
+print(result.status)
+print(coordinator.history(limit=10))
+```
+
+Les missions bloquées sont également enregistrées dans l'historique. Une mission
+validée n'implique pas qu'une action externe a été exécutée.
 
 ## Synchronisation Notion
 
