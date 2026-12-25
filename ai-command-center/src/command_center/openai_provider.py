@@ -22,6 +22,7 @@ class OpenAIResponsesProvider:
         api_key: str | None = None,
         model: str | None = None,
         timeout_seconds: int = 60,
+        max_output_tokens: int = 1200,
     ) -> None:
         self.api_key = api_key or os.getenv("OPENAI_API_KEY")
         self.model = model or os.getenv("OPENAI_MODEL")
@@ -35,7 +36,14 @@ class OpenAIResponsesProvider:
             or timeout_seconds < 1
         ):
             raise ValueError("timeout_seconds must be a positive integer")
+        if (
+            not isinstance(max_output_tokens, int)
+            or isinstance(max_output_tokens, bool)
+            or max_output_tokens < 1
+        ):
+            raise ValueError("max_output_tokens must be a positive integer")
         self.timeout_seconds = timeout_seconds
+        self.max_output_tokens = max_output_tokens
 
     def generate(self, request: ModelRequest) -> ModelResponse:
         if not isinstance(request, ModelRequest):
@@ -46,6 +54,7 @@ class OpenAIResponsesProvider:
             "model": self.model,
             "instructions": request.system_prompt,
             "input": request.user_prompt,
+            "max_output_tokens": self.max_output_tokens,
         }).encode("utf-8")
         http_request = Request(
             self.endpoint,
