@@ -48,3 +48,17 @@ environment. For Docker Compose, export both variables on the host before
 starting the service. Never commit a populated `.env` file or paste API keys
 into chat. Model API usage may incur separate charges; the worker's default
 queue handler does not call the model automatically.
+
+
+## Worker WhatsApp → Directeur (activation séparée)
+
+Un second worker est disponible mais reste désactivé par défaut. Il traite les messages de l'inbox WhatsApp en brouillons du Directeur, avec reprise des messages bloqués et arrêt propre. Il n'envoie aucune réponse WhatsApp.
+
+Pour l'activer volontairement après configuration de `OPENAI_API_KEY` et `OPENAI_MODEL` dans l'environnement du serveur :
+
+```bash
+docker compose --profile whatsapp up -d --build command-center-whatsapp-worker
+docker compose logs -f command-center-whatsapp-worker
+```
+
+Le webhook WhatsApp doit être hébergé séparément et utiliser exactement le même fichier SQLite persistant que le worker. Le profil Compose partage le volume `command-center-data` ; adapter le service webhook à ce volume avant activation. Chaque message traité déclenche un appel au modèle OpenAI, susceptible d'être facturé. Le worker ne fait aucun envoi sortant.
