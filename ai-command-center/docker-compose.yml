@@ -15,6 +15,30 @@ services:
     # Add provider credentials only through the host's secret manager.
     # No external model provider is configured by this default image.
 
+  command-center-director-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mobistore-director-api
+    restart: unless-stopped
+    init: true
+    profiles: ["director-api"]
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      COMMAND_CENTER_API_TOKEN: ${COMMAND_CENTER_API_TOKEN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    command: ["gunicorn", "--workers", "2", "--threads", "4", "--timeout", "90", "--bind", "0.0.0.0:8090", "command_center.director_api:create_app_from_environment()"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    # Public traffic must terminate at a separately managed HTTPS reverse proxy.
+
   command-center-whatsapp-webhook:
     build:
       context: .
@@ -35,7 +59,7 @@ services:
       WHATSAPP_INBOX_DATABASE: /app/data/command_center.sqlite3
       WHATSAPP_WEBHOOK_HOST: 0.0.0.0
       WHATSAPP_WEBHOOK_PORT: "8080"
-    command: ["command-center-whatsapp-webhook"]
+    command: ["gunicorn", "--workers", "2", "--threads", "4", "--timeout", "30", "--bind", "0.0.0.0:8080", "command_center.whatsapp_webhook:create_app_from_environment()"]
     # Loopback only: terminate public HTTPS at a separately managed reverse proxy.
 
   command-center-whatsapp-worker:
