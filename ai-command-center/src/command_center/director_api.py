@@ -127,10 +127,17 @@ class DirectorAPI:
             if remaining <= 0:
                 break
             content = item["content"]
-            if len(content) > remaining:
-                content = content[-remaining:]
             candidate = {"role": item["role"], "content": content}
             encoded = json.dumps(candidate, ensure_ascii=False)
+            if len(encoded) > remaining:
+                overhead = len(json.dumps(
+                    {"role": item["role"], "content": ""}, ensure_ascii=False
+                ))
+                content_budget = max(0, remaining - overhead)
+                if content_budget == 0:
+                    break
+                candidate["content"] = content[-content_budget:]
+                encoded = json.dumps(candidate, ensure_ascii=False)
             if len(encoded) > remaining:
                 break
             bounded_history.append(candidate)
