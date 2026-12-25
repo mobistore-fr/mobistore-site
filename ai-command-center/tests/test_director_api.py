@@ -153,3 +153,94 @@ def test_conversation_can_be_deleted_by_session(tmp_path):
     assert store.delete_conversation(session_id="session-a") == 1
     assert store.conversation_history(session_id="session-a") == []
     assert store.conversation_history(session_id="session-b")[0]["content"] == "keep"
+
+
+
+def test_director_api_bounds_history_context_before_model_call(tmp_path):
+    class RecordingProvider:
+        def __init__(self):
+            self.request = None
+
+        def generate(self, request):
+            from command_center.model_gateway import ModelResponse
+            self.request = request
+            return ModelResponse("Réponse.", "test", "test-model")
+
+    provider = RecordingProvider()
+    store = MissionStore(tmp_path / "bounded-history.sqlite3")
+    session_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    store.add_conversation_message(
+        session_id=session_id, role="user", content="ancien-" + ("x" * 19_000)
+    )
+    store.add_conversation_message(
+        session_id=session_id, role="assistant", content="récent-" + ("y" * 19_000)
+    )
+    app = DirectorAPI(
+        api_token=TOKEN,
+        runtime=AgentRuntime(ModelGateway(provider)),
+        store=store,
+    )
+
+    result = call(app, payload={"message": "Question actuelle", "session_id": session_id})
+
+    assert result["status"] == "200 OK"
+    assert len(provider.request.user_prompt) < 25_000
+    assert "Question actuelle" in provider.request.user_prompt
+    assert "récent-" in provider.request.user_prompt
+
+
+def test_director_api_returns_sanitized_error_when_history_storage_fails():
+    import sqlite3
+
+    class BrokenStore:
+        def conversation_history(self, **kwargs):
+            raise sqlite3.OperationalError("private database path")
+
+        def add_conversation_message(self, **kwargs):
+            raise AssertionError("must not write after history read fails")
+
+    app = DirectorAPI(
+        api_token=TOKEN,
+        runtime=AgentRuntime(ModelGateway(StubModelProvider())),
+        store=BrokenStore(),
+    )
+    result = call(
+        app,
+        payload={
+            "message": "Bonjour",
+            "session_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        },
+    )
+
+    assert result["status"] == "503 Service Unavailable"
+    assert json.loads(result["body"])["error"] == "conversation_storage_unavailable"
+    assert "private database path" not in result["body"].decode()
+
+
+def test_director_api_returns_sanitized_error_when_assistant_history_cannot_be_saved():
+    import sqlite3
+
+    class StoreWithFailedAssistantWrite:
+        def conversation_history(self, **kwargs):
+            return []
+
+        def add_conversation_message(self, *, role, **kwargs):
+            if role == "assistant":
+                raise sqlite3.OperationalError("private database path")
+
+    app = DirectorAPI(
+        api_token=TOKEN,
+        runtime=AgentRuntime(ModelGateway(StubModelProvider())),
+        store=StoreWithFailedAssistantWrite(),
+    )
+    result = call(
+        app,
+        payload={
+            "message": "Bonjour",
+            "session_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        },
+    )
+
+    assert result["status"] == "503 Service Unavailable"
+    assert json.loads(result["body"])["error"] == "conversation_storage_unavailable"
+    assert "private database path" not in result["body"].decode()
