@@ -37,6 +37,7 @@ commerciales externes.
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `whatsapp_webhook.py` : vérification Meta et réception sécurisée de messages texte dans une inbox SQLite.
 - `director_api.py` : API Bearer-authentifiée pour le Directeur, réponses brouillons uniquement et schéma OpenAPI pour une future GPT Action.
+- `whatsapp_worker.py` : worker continu opt-in, reprise des messages bloqués, arrêt propre et journalisation sans contenu privé.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite, historique, file durable et snapshots Notion structurés.
 - `notion_client.py` : client REST Notion minimal.
@@ -195,7 +196,7 @@ un proxy HTTPS public avant toute configuration dans Meta. Les secrets ne
 doivent jamais être commités. Le module reçoit et stocke les messages. Le processeur `WhatsAppMessageProcessor`
 peut être appelé explicitement pour obtenir et stocker un brouillon du Directeur ;
 le client `WhatsAppCloudSender` permet un envoi uniquement sur appel explicite.
-Aucun worker de traitement WhatsApp n'est activé automatiquement.
+Le worker continu `command-center-whatsapp-worker` est disponible séparément et reste opt-in (profil Docker Compose `whatsapp`). Il produit uniquement des brouillons ; il n'envoie aucune réponse WhatsApp.
 
 Voir [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md) pour le plan complet.
 
@@ -232,3 +233,25 @@ Cet exemple déclenche un appel réel au fournisseur OpenAI si les variables d'e
 ## API sécurisée du Directeur IA
 
 Le module `director_api.py` expose un endpoint Bearer-authentifié `POST /v1/director/message`. Il transmet le texte au rôle Directeur via le runtime et renvoie un brouillon, sans outil ni action externe. Le service exige `COMMAND_CENTER_API_TOKEN`, `OPENAI_API_KEY` et `OPENAI_MODEL` pour démarrer. Le serveur intégré est réservé au développement local : la production doit utiliser un serveur adapté derrière HTTPS. Le schéma OpenAPI préparatoire pour une GPT Action se trouve dans `openapi/director-api.yaml`. Voir `DIRECTOR_API.md` pour les limites, la configuration et les étapes de raccordement.
+
+
+## Worker permanent du Directeur WhatsApp (opt-in)
+
+Le worker `command-center-whatsapp-worker` surveille l'inbox SQLite, traite les messages en attente avec le rôle Directeur et enregistre les brouillons. Il récupère au démarrage les traitements abandonnés depuis plus de 15 minutes, journalise uniquement les identifiants et statuts (jamais le texte privé), et s'arrête proprement sur SIGINT/SIGTERM. Il ne répond jamais aux contacts et ne lance aucune action externe.
+
+Configuration requise côté hôte : `OPENAI_API_KEY`, `OPENAI_MODEL` et le même chemin de base SQLite persistant que le webhook WhatsApp. Le modèle est appelé pour chaque message traité et peut entraîner des coûts API.
+
+Lancement direct après installation :
+
+```bash
+command-center-whatsapp-worker --poll-seconds 5 --stale-after-seconds 900
+```
+
+Le service Docker est volontairement désactivé par défaut et ne démarre qu'avec le profil explicite :
+
+```bash
+docker compose --profile whatsapp up -d --build command-center-whatsapp-worker
+docker compose logs -f command-center-whatsapp-worker
+```
+
+Le webhook et le worker doivent partager exactement le même fichier SQLite persistant. Le profil WhatsApp ne crée pas le compte Meta, ne configure pas le webhook public et n'active aucun envoi sortant. Ne pas lancer avant d'avoir configuré les secrets côté hôte et vérifié le partage du volume de données.
