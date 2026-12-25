@@ -196,3 +196,8 @@ La prochaine étape de développement est le traitement de l'inbox par le
 Directeur IA, puis l'envoi des réponses via WhatsApp Cloud API.
 
 Voir [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md) pour le plan complet.
+
+
+## Envoi WhatsApp sortant
+
+Le module whatsapp_sender fournit un client minimal WhatsApp Cloud API. Il n'envoie rien automatiquement : un appel explicite à WhatsAppCloudSender.send_text() est nécessaire. Les paramètres WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID et WHATSAPP_GRAPH_API_VERSION restent côté serveur. Les tests simulent l'API et n'envoient aucun message réel. Le routage automatique de l'inbox vers le Directeur IA reste à construire.
