@@ -48,15 +48,20 @@ class MissionStore:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS conversation_messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    owner_id TEXT NOT NULL DEFAULT 'local-owner',
                     session_id TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
                     content TEXT NOT NULL
                 )
             """)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(conversation_messages)")}
+            if "owner_id" not in columns:
+                db.execute("ALTER TABLE conversation_messages ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local-owner'")
+            db.execute("DROP INDEX IF EXISTS idx_conversation_session_id")
             db.execute("""
-                CREATE INDEX IF NOT EXISTS idx_conversation_session_id
-                ON conversation_messages(session_id, id DESC)
+                CREATE INDEX IF NOT EXISTS idx_conversation_owner_session_id
+                ON conversation_messages(owner_id, session_id, id DESC)
             """)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS notion_snapshots (
@@ -223,9 +228,12 @@ class MissionStore:
             return cursor.rowcount
 
     def add_conversation_message(
-        self, *, session_id: str, role: str, content: str
+        self, *, session_id: str, role: str, content: str,
+        owner_id: str = "local-owner",
     ) -> int:
         """Persist one user/assistant turn, isolated by an opaque session ID."""
+        if not isinstance(owner_id, str) or not owner_id.strip() or len(owner_id) > 128:
+            raise ValueError("owner_id must be a non-empty string of at most 128 characters")
         if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128:
             raise ValueError("session_id must be a non-empty string of at most 128 characters")
         if not isinstance(role, str) or role not in {"user", "assistant"}:
@@ -243,7 +251,8 @@ class MissionStore:
             return int(cursor.lastrowid)
 
     def conversation_history(
-        self, *, session_id: str, limit: int = 20
+        self, *, session_id: str, limit: int = 20,
+        owner_id: str = "local-owner",
     ) -> list[dict[str, Any]]:
         """Return the newest bounded message window in chronological order."""
         if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128:
@@ -261,14 +270,14 @@ class MissionStore:
             ).fetchall()
             return [dict(row) for row in reversed(rows)]
 
-    def delete_conversation(self, *, session_id: str) -> int:
+    def delete_conversation(self, *, session_id: str, owner_id: str = "local-owner") -> int:
         """Delete every stored message for one session and return the deleted count."""
         if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128:
             raise ValueError("session_id must be a non-empty string of at most 128 characters")
         with self._connect() as db:
             cursor = db.execute(
-                "DELETE FROM conversation_messages WHERE session_id = ?",
-                (session_id,),
+                "DELETE FROM conversation_messages WHERE owner_id = ? AND session_id = ?",
+                (owner_id, session_id),
             )
             return cursor.rowcount
 
