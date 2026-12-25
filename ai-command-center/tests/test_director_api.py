@@ -244,3 +244,44 @@ def test_director_api_returns_sanitized_error_when_assistant_history_cannot_be_s
     assert result["status"] == "503 Service Unavailable"
     assert json.loads(result["body"])["error"] == "conversation_storage_unavailable"
     assert "private database path" not in result["body"].decode()
+
+
+
+def test_api_bearer_tokens_scope_conversation_to_authenticated_owner(tmp_path):
+    token_a = "client-a-token-with-at-least-32-characters"
+    token_b = "client-b-token-with-at-least-32-characters"
+    store = MissionStore(tmp_path / "api-owner-scope.sqlite3")
+    app = DirectorAPI(
+        api_token=TOKEN,
+        api_tokens={"owner-a": token_a, "owner-b": token_b},
+        runtime=AgentRuntime(ModelGateway(StubModelProvider("Réponse."))),
+        store=store,
+    )
+    shared_session = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+
+    assert call(app, token=token_a, payload={
+        "message": "Donnée privée A", "session_id": shared_session
+    })["status"] == "200 OK"
+    assert call(app, token=token_b, payload={
+        "message": "Donnée privée B", "session_id": shared_session
+    })["status"] == "200 OK"
+
+    assert [m["content"] for m in store.conversation_history(
+        owner_id="owner-a", session_id=shared_session
+    )] == ["Donnée privée A", "Réponse.", "Donnée privée A", "Réponse."][:2]
+    assert [m["content"] for m in store.conversation_history(
+        owner_id="owner-b", session_id=shared_session
+    )] == ["Donnée privée B", "Réponse."]
+    assert store.conversation_history(
+        owner_id="local-owner", session_id=shared_session
+    ) == []
+
+
+def test_api_rejects_owner_identity_in_client_payload():
+    app = make_app()
+    result = call(app, payload={
+        "message": "Bonjour",
+        "session_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        "owner_id": "owner-a",
+    })
+    assert result["status"] == "400 Bad Request"
