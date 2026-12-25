@@ -21,6 +21,8 @@ def test_status_payload_reports_metrics_and_readiness(tmp_path):
         "completed_runs": 1,
         "blocked_runs": 1,
         "failed_runs": 0,
+        "pending_queue_items": 0,
+        "running_queue_items": 0,
     }
     assert len(payload["recent_runs"]) == 2
 
