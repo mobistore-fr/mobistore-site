@@ -28,6 +28,7 @@ commerciales externes.
 - `engine.py` : exécution des handlers autorisés et capture des erreurs.
 - `coordinator.py` : liaison entre exécution des missions et historique SQLite.
 - `dashboard.py` : instantané de supervision en lecture seule (volumes, statuts et missions récentes).
+- `readiness.py` : diagnostics locaux non intrusifs et contrôle de présence des identifiants Notion.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite et historique des missions.
 - `notion_client.py` : client REST Notion minimal.
@@ -101,3 +102,12 @@ de ChatGPT ne transmet pas automatiquement son accès au runner GitHub.
 
 Voir [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md) et
 [CLOUD_SETUP.md](CLOUD_SETUP.md) avant toute activation.
+
+## Diagnostic de disponibilité
+
+Le diagnostic vérifie le registre des rôles, les actions sûres enregistrées et la
+lecture du stockage SQLite. Il signale séparément l'absence éventuelle de
+`NOTION_API_KEY` sans afficher sa valeur et sans effectuer d'appel réseau.
+L'absence de ce secret est signalée comme une intégration optionnelle non prête,
+pas comme une panne du socle local.
+
