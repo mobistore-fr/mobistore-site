@@ -101,9 +101,9 @@ async function handleDirector(request, env) {
         model: env.OPENAI_MODEL,
         instructions: SYSTEM_PROMPT,
         input: prompt,
-        max_output_tokens: 1200,
-        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
-      })
+        max_output_tokens: 1200
+      }),
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
     });
   } catch {
     return jsonResponse(502, {
