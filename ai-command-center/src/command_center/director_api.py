@@ -30,20 +30,28 @@ class DirectorAPIConfigError(ValueError):
 class DirectorAPI:
     """Bearer-authenticated endpoint that returns a Director response draft."""
 
-    def __init__(self, *, api_token: str, runtime: AgentRuntime, store: MissionStore | None = None,
+    def __init__(self, *, api_token: str | None = None, runtime: AgentRuntime, store: MissionStore | None = None,
                  api_tokens: dict[str, str] | None = None) -> None:
-        if not isinstance(api_token, str) or len(api_token) < 32:
+        if api_token is not None and (not isinstance(api_token, str) or len(api_token) < 32):
             raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKEN must contain at least 32 characters")
+        if api_token is None and not api_tokens:
+            raise DirectorAPIConfigError("Configure at least one API bearer token")
         if not isinstance(runtime, AgentRuntime):
             raise TypeError("runtime must be an AgentRuntime")
-        self._api_tokens = {"local-owner": api_token}
+        self._api_tokens = {}
+        if api_token is not None:
+            self._api_tokens["local-owner"] = api_token
         if api_tokens is not None:
             if not isinstance(api_tokens, dict) or not api_tokens:
                 raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKENS_JSON must be a non-empty object")
+            configured_values = list(self._api_tokens.values())
             for principal, token in api_tokens.items():
                 if (not isinstance(principal, str) or not principal.strip() or len(principal) > 128
                         or not isinstance(token, str) or len(token) < 32):
                     raise DirectorAPIConfigError("Each API principal needs a name and a token of at least 32 characters")
+                if token in configured_values:
+                    raise DirectorAPIConfigError("API bearer tokens must be unique per principal")
+                configured_values.append(token)
                 self._api_tokens[principal] = token
         self.runtime = runtime
         self.store = store
@@ -211,14 +219,12 @@ def create_app_from_environment() -> DirectorAPI:
             raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKENS_JSON must contain valid JSON") from exc
     if len(token) < 32 and not api_tokens:
         raise DirectorAPIConfigError("Configure COMMAND_CENTER_API_TOKEN or COMMAND_CENTER_API_TOKENS_JSON")
-    if len(token) < 32:
-        token = next(iter(api_tokens.values()), "")
     try:
         provider = OpenAIResponsesProvider()
     except ValueError as exc:
         raise DirectorAPIConfigError("OPENAI_API_KEY and OPENAI_MODEL must be configured to enable the live Director API") from exc
     return DirectorAPI(
-        api_token=token,
+        api_token=token if len(token) >= 32 else None,
         runtime=AgentRuntime(ModelGateway(provider)),
         store=MissionStore(os.environ.get("COMMAND_CENTER_DB_PATH", "data/command_center.sqlite3")),
         api_tokens=api_tokens,
