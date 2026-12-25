@@ -66,12 +66,20 @@ def sync_sources(client: NotionClient, store: MissionStore) -> dict[str, int]:
             "partial": partial,
             "rows": rows,
         }
+        serialized = json.dumps(payload, ensure_ascii=False)
+        store.save_snapshot(
+            source=key,
+            synced_at=payload["synced_at"],
+            partial=partial,
+            row_count=len(rows),
+            payload=serialized,
+        )
         store.save(
             agent="technical",
             action="notion_read_sync",
             objective=f"Read-only Notion snapshot: {key}",
             status="partial" if partial else "completed",
-            result=json.dumps(payload, ensure_ascii=False),
+            result=serialized,
         )
         summary[key] = len(rows)
     return summary
