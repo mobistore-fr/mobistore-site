@@ -116,3 +116,28 @@ Sources officielles à reconsulter au moment de créer le compte :
 Render Free n'est pas retenu pour les workers persistants : ses services gratuits s'endorment après 15 minutes sans trafic et leur système de fichiers local, dont SQLite, est éphémère. Fly.io propose un crédit mensuel de 5 USD sur son offre gratuite actuelle, mais l'usage au-delà de ce crédit devient payant. Ces offres ne garantissent donc pas un fonctionnement durable à coût nul.
 
 Aucun compte cloud n'a été créé et aucune ressource n'a été provisionnée. L'inscription, la validation de la carte et le choix final du fournisseur restent à effectuer par le propriétaire du compte.
+
+
+## Variante sans VM : Cloudflare Workers Free
+
+Le dossier `cloudflare/worker/` contient une API edge JavaScript pour le Directeur. Elle peut être déployée sur le sous-domaine HTTPS `workers.dev` sans maintenir une machine virtuelle. Elle ne nécessite pas de carte bancaire pour démarrer sur le plan gratuit standard, sous réserve des vérifications éventuelles du compte Cloudflare.
+
+Étapes :
+1. Créer un compte Cloudflare et ouvrir Workers & Pages.
+2. Depuis le tableau de bord, créer un Worker nommé `mobistore-director-api`, ou déployer le dossier local avec Wrangler.
+3. Définir les secrets `COMMAND_CENTER_API_TOKEN` et `OPENAI_API_KEY`, ainsi que la variable `OPENAI_MODEL`.
+4. Déployer avec `npx wrangler deploy` depuis `ai-command-center/cloudflare/worker`.
+5. Vérifier `GET https://NOM.SOUS-DOMAINE.workers.dev/health`.
+6. Remplacer le serveur fictif dans le schéma OpenAPI par l'URL réelle HTTPS avant de configurer la GPT Action.
+
+Les tests locaux sont lancés avec `npm test` dans le même dossier. Node.js est requis pour les tests ; Wrangler est requis pour le déploiement.
+
+Limites importantes :
+- Ce Worker héberge uniquement le point d'entrée HTTP du Directeur. Il ne fait pas tourner les processus Python permanents ni les workers WhatsApp.
+- Le plan gratuit Workers documente 100 000 requêtes par jour et 10 ms de CPU par invocation. Le temps d'attente réseau n'est pas du CPU ; toutefois le fournisseur de modèle peut facturer chaque appel.
+- Le Worker ne stocke pas l'historique des conversations. Les clients doivent renvoyer le contexte dans leurs requêtes.
+- Aucun serveur permanent, aucun stockage durable de missions et aucune disponibilité 24/7 des workers Python ne sont fournis par cette seule variante.
+- Les quotas gratuits peuvent être atteints ; dans ce cas, les requêtes sont refusées jusqu'à la remise à zéro ou une évolution de plan.
+- Ne pas y placer de secret dans le code ou les variables publiques. Les clés sont enregistrées dans la section Secrets du Worker.
+
+La base Cloudflare D1 n'est pas provisionnée à ce stade : le point d'entrée est volontairement sans état et n'a pas besoin d'une base pour répondre. Elle pourra être ajoutée plus tard pour l'historique et les tâches durables, après définition du schéma et des règles de conservation.
