@@ -4,8 +4,8 @@ info:
   version: 1.0.0
   description: Authenticated bridge to the Director agent. Responses are drafts; this API cannot execute external actions.
 servers:
-  - url: https://YOUR_PUBLIC_DOMAIN
-    description: Replace with the deployed HTTPS host before configuring a GPT Action.
+  - url: https://YOUR_WORKER.YOUR_SUBDOMAIN.workers.dev
+    description: Replace with the actual workers.dev HTTPS hostname after deployment.
 paths:
   /v1/director/message:
     post:
