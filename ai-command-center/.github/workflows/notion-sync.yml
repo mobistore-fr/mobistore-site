@@ -1,0 +1,38 @@
+name: Scheduled Notion read-only sync
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-command-center
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ai-command-center/setup
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-command-center/pyproject.toml
+      - name: Install package
+        run: python -m pip install -e .
+      - name: Run read-only Notion sync
+        env:
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+        run: python -m command_center.sync_cli
+      - name: Upload local sync database
+        if: always() && hashFiles('ai-command-center/data/command_center.sqlite3') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: notion-sync-snapshot-${{ github.run_id }}
+          path: ai-command-center/data/command_center.sqlite3
+          retention-days: 7
