@@ -73,3 +73,43 @@ def test_fetch_all_rejects_missing_cursor():
 
     with pytest.raises(RuntimeError, match="next_cursor"):
         _fetch_all(BrokenClient(), "source")
+
+
+import pytest
+
+
+@pytest.mark.parametrize("max_pages", [0, -1, True, 1.5])
+def test_fetch_all_rejects_invalid_page_limit(max_pages):
+    with pytest.raises(ValueError, match="max_pages"):
+        _fetch_all(PaginatedFakeClient(), "source", max_pages=max_pages)
+
+
+def test_fetch_all_rejects_malformed_response():
+    class BrokenClient:
+        def query_data_source(self, source_id, *, page_size=100, start_cursor=None):
+            return {"results": "not-a-list", "has_more": False}
+
+    with pytest.raises(TypeError, match="results must be a list"):
+        _fetch_all(BrokenClient(), "source")
+
+
+def test_fetch_all_rejects_non_object_rows():
+    class BrokenClient:
+        def query_data_source(self, source_id, *, page_size=100, start_cursor=None):
+            return {"results": ["not-an-object"], "has_more": False}
+
+    with pytest.raises(TypeError, match="Each Notion query result"):
+        _fetch_all(BrokenClient(), "source")
+
+
+def test_fetch_all_stops_when_cursor_repeats():
+    class RepeatingCursorClient:
+        def query_data_source(self, source_id, *, page_size=100, start_cursor=None):
+            return {
+                "results": [],
+                "has_more": True,
+                "next_cursor": "same-cursor",
+            }
+
+    with pytest.raises(RuntimeError, match="cursor repeated"):
+        _fetch_all(RepeatingCursorClient(), "source")
