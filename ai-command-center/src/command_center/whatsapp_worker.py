@@ -1,0 +1,121 @@
+"""Continuous, opt-in WhatsApp inbox worker for Director draft generation.
+
+This worker never sends WhatsApp messages and never executes business actions.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import threading
+import time
+from typing import TextIO
+
+from .agent_runtime import AgentRuntime
+from .model_gateway import ModelGateway
+from .openai_provider import OpenAIResponsesProvider
+from .whatsapp_processor import WhatsAppMessageProcessor
+from .whatsapp_webhook import WhatsAppInbox
+
+
+def build_processor_from_environment() -> tuple[WhatsAppInbox, WhatsAppMessageProcessor]:
+    database = os.environ.get("WHATSAPP_INBOX_DATABASE", "data/command_center.sqlite3")
+    inbox = WhatsAppInbox(database)
+    try:
+        provider = OpenAIResponsesProvider()
+    except ValueError as exc:
+        raise RuntimeError(
+            "OPENAI_API_KEY and OPENAI_MODEL must be configured before starting the WhatsApp Director worker"
+        ) from exc
+    processor = WhatsAppMessageProcessor(inbox, AgentRuntime(ModelGateway(provider)))
+    return inbox, processor
+
+
+def run_worker(
+    inbox: WhatsAppInbox,
+    processor: WhatsAppMessageProcessor,
+    *,
+    poll_seconds: int = 5,
+    stale_after_seconds: int = 900,
+    max_cycles: int | None = None,
+    stop_event: threading.Event | None = None,
+    output: TextIO | None = None,
+) -> int:
+    """Process pending drafts until stopped; max_cycles supports deterministic tests."""
+    if not isinstance(inbox, WhatsAppInbox):
+        raise TypeError("inbox must be a WhatsAppInbox")
+    if not isinstance(processor, WhatsAppMessageProcessor):
+        raise TypeError("processor must be a WhatsAppMessageProcessor")
+    if processor.inbox is not inbox:
+        raise ValueError("processor must use the same WhatsAppInbox")
+    if not isinstance(poll_seconds, int) or isinstance(poll_seconds, bool) or poll_seconds < 1:
+        raise ValueError("poll_seconds must be a positive integer")
+    if not isinstance(stale_after_seconds, int) or isinstance(stale_after_seconds, bool) or stale_after_seconds < 1:
+        raise ValueError("stale_after_seconds must be a positive integer")
+    if max_cycles is not None and (
+        not isinstance(max_cycles, int) or isinstance(max_cycles, bool) or max_cycles < 1
+    ):
+        raise ValueError("max_cycles must be a positive integer or None")
+
+    import sys
+    stream = output or sys.stdout
+    stop = stop_event or threading.Event()
+    recovered = inbox.requeue_stale(older_than_seconds=stale_after_seconds)
+    print(json.dumps({"event": "worker_started", "recovered_stale": recovered}), file=stream)
+    cycles = 0
+    while not stop.is_set() and (max_cycles is None or cycles < max_cycles):
+        result = processor.process_next()
+        if result is None:
+            event = {"event": "idle"}
+        else:
+            event = {
+                "event": "message_processed",
+                "message_id": result["message_id"],
+                "status": result["status"],
+            }
+        print(json.dumps(event, ensure_ascii=False), file=stream, flush=True)
+        cycles += 1
+        if max_cycles is not None and cycles >= max_cycles:
+            break
+        if stop.wait(poll_seconds):
+            break
+    print(json.dumps({"event": "worker_stopped", "cycles": cycles}), file=stream, flush=True)
+    return cycles
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="command-center-whatsapp-worker",
+        description="Process WhatsApp inbox messages into Director drafts; never sends replies.",
+    )
+    parser.add_argument("--poll-seconds", type=int, default=5)
+    parser.add_argument("--stale-after-seconds", type=int, default=900)
+    args = parser.parse_args(argv)
+    if args.poll_seconds < 1:
+        parser.error("--poll-seconds must be at least 1")
+    if args.stale_after_seconds < 1:
+        parser.error("--stale-after-seconds must be at least 1")
+
+    inbox, processor = build_processor_from_environment()
+    stop = threading.Event()
+
+    def request_stop(_signum, _frame):
+        stop.set()
+
+    previous = {}
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        previous[sig] = signal.signal(sig, request_stop)
+    try:
+        run_worker(
+            inbox, processor, poll_seconds=args.poll_seconds,
+            stale_after_seconds=args.stale_after_seconds, stop_event=stop,
+        )
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
