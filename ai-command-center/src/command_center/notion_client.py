@@ -17,7 +17,7 @@ class NotionClient:
     def __init__(self, token: str | None = None,
                  version: str | None = None) -> None:
         self.token = token or os.getenv("NOTION_API_KEY")
-        self.version = version or os.getenv("NOTION_API_VERSION", "2022-06-28")
+        self.version = version or os.getenv("NOTION_API_VERSION", "2025-09-03")
         if not self.token:
             raise ValueError("NOTION_API_KEY is not configured")
 
