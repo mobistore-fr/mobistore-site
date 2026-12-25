@@ -37,6 +37,18 @@ class MissionStore:
 
     def save(self, *, agent: str, action: str, objective: str,
              status: str, result: str) -> int:
+        values = {
+            "agent": agent,
+            "action": action,
+            "objective": objective,
+            "status": status,
+            "result": result,
+        }
+        for field_name, value in values.items():
+            if not isinstance(value, str):
+                raise TypeError(f"{field_name} must be a string")
+            if not value.strip():
+                raise ValueError(f"{field_name} cannot be empty")
         with self._connect() as db:
             cursor = db.execute(
                 """INSERT INTO mission_runs
