@@ -14,7 +14,8 @@ intégrations externes limitées.
 - Journal d'audit JSONL et stockage local SQLite.
 - Synchronisation Notion en lecture seule, paginée, avec snapshots SQLite.
 - Récepteur webhook WhatsApp Cloud API (challenge, signature, expéditeur autorisé,
-  déduplication SQLite) ; le routage vers l'IA et l'envoi de réponses restent à faire.
+  déduplication SQLite), processeur contrôlé vers le Directeur IA et client d'envoi
+  sortant explicite ; aucun traitement ni envoi automatique n'est activé.
 - Tests automatisés exécutés par GitHub Actions.
 
 Les rôles sont actuellement des définitions logicielles : ce ne sont pas sept
@@ -190,17 +191,18 @@ command-center-whatsapp-webhook
 
 Le serveur écoute par défaut sur `127.0.0.1:8080` et doit être placé derrière
 un proxy HTTPS public avant toute configuration dans Meta. Les secrets ne
-doivent jamais être commités. Le module reçoit et stocke les messages ; il ne
-les transmet pas encore à un modèle IA et n'envoie aucune réponse WhatsApp.
-La prochaine étape de développement est le traitement de l'inbox par le
-Directeur IA, puis l'envoi des réponses via WhatsApp Cloud API.
+doivent jamais être commités. Le module reçoit et stocke les messages. Le processeur `WhatsAppMessageProcessor`
+peut être appelé explicitement pour obtenir et stocker un brouillon du Directeur ;
+le client `WhatsAppCloudSender` permet un envoi uniquement sur appel explicite.
+Aucun worker de traitement WhatsApp n'est activé automatiquement.
 
 Voir [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md) pour le plan complet.
 
 
 ## Envoi WhatsApp sortant
 
-Le module whatsapp_sender fournit un client minimal WhatsApp Cloud API. Il n'envoie rien automatiquement : un appel explicite à WhatsAppCloudSender.send_text() est nécessaire. Les paramètres WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID et WHATSAPP_GRAPH_API_VERSION restent côté serveur. Les tests simulent l'API et n'envoient aucun message réel. Le routage automatique de l'inbox vers le Directeur IA reste à construire.
+Le module whatsapp_sender fournit un client minimal WhatsApp Cloud API. Il n'envoie rien automatiquement : un appel explicite à WhatsAppCloudSender.send_text() est nécessaire. Les paramètres WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID et WHATSAPP_GRAPH_API_VERSION restent côté serveur. Les tests simulent l'API et n'envoient aucun message réel. Le traitement de l'inbox vers le Directeur est disponible via `WhatsAppMessageProcessor`,
+mais son déclenchement reste manuel/explicite et aucun envoi de réponse n'est automatique.
 
 
 ## Traitement contrôlé de l'inbox WhatsApp
