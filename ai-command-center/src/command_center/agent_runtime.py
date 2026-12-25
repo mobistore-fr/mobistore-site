@@ -1,0 +1,44 @@
+"""Role-aware runtime routing missions to a configured model gateway."""
+from dataclasses import dataclass
+
+from .agents import get_agent
+from .model_gateway import ModelGateway, ModelRequest, ModelResponse
+
+
+AGENT_INSTRUCTIONS = {
+    "director": "Coordinate work, sequence tasks, and identify blockers. Do not claim actions were performed.",
+    "business": "Assess business opportunities, strategy, operations, and commercial risks.",
+    "commercial": "Analyze markets, suppliers, products, demand, and sales execution.",
+    "technical": "Design, implement, review, and test software with security in mind.",
+    "finance": "Analyze budgets, costs, margins, cash flow, and financial assumptions.",
+    "research": "Gather evidence, distinguish facts from assumptions, and cite uncertainty.",
+    "quality": "Review correctness, security, risks, test coverage, and completion criteria.",
+}
+
+
+@dataclass(frozen=True)
+class AgentInvocation:
+    agent: str
+    purpose: str
+    response: ModelResponse
+
+
+class AgentRuntime:
+    """Dispatch a prompt to the selected specialist role through one gateway."""
+
+    def __init__(self, gateway: ModelGateway) -> None:
+        if not isinstance(gateway, ModelGateway):
+            raise TypeError("gateway must be a ModelGateway")
+        self.gateway = gateway
+
+    def invoke(self, agent_key: str, user_prompt: str) -> AgentInvocation:
+        agent = get_agent(agent_key)
+        if not isinstance(user_prompt, str):
+            raise TypeError("user_prompt must be a string")
+        if not user_prompt.strip():
+            raise ValueError("user_prompt cannot be empty")
+        response = self.gateway.generate(ModelRequest(
+            system_prompt=AGENT_INSTRUCTIONS[agent.key],
+            user_prompt=user_prompt,
+        ))
+        return AgentInvocation(agent=agent.key, purpose=agent.purpose, response=response)
