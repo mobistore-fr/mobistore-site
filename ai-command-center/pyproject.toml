@@ -18,6 +18,7 @@ command-center-director-api = "command_center.director_api:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+production = ["gunicorn>=23.0,<24.0"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
