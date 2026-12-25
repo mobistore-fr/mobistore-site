@@ -5,7 +5,9 @@ from pathlib import Path
 from typing import Any
 
 def record_event(path: str | Path, event: dict[str, Any]) -> None:
-    entry = {"timestamp": datetime.now(timezone.utc).isoformat(), **event}
+    # The timestamp is system-generated and cannot be spoofed by event data.
+    entry = dict(event)
+    entry["timestamp"] = datetime.now(timezone.utc).isoformat()
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("a", encoding="utf-8") as stream:
