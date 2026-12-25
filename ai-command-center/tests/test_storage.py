@@ -143,3 +143,40 @@ def test_queue_recovery_rejects_invalid_age(tmp_path, age):
     store = MissionStore(tmp_path / "recovery-validation.sqlite3")
     with pytest.raises(ValueError, match="positive integer"):
         store.requeue_stale(older_than_seconds=age)
+
+
+def test_store_persists_latest_structured_snapshot_per_source(tmp_path):
+    store = MissionStore(tmp_path / "snapshots.sqlite3")
+    store.save_snapshot(
+        source="tasks", synced_at="2026-12-25T00:00:00+00:00",
+        partial=False, row_count=2, payload='{"rows":[1,2]}',
+    )
+    store.save_snapshot(
+        source="tasks", synced_at="2026-12-25T01:00:00+00:00",
+        partial=True, row_count=3, payload='{"rows":[1,2,3]}',
+    )
+    store.save_snapshot(
+        source="projects", synced_at="2026-12-25T01:00:00+00:00",
+        partial=False, row_count=1, payload='{"rows":[1]}',
+    )
+
+    latest = store.latest_snapshots()
+
+    assert set(latest) == {"tasks", "projects"}
+    assert latest["tasks"]["row_count"] == 3
+    assert latest["tasks"]["partial"] == 1
+    assert latest["projects"]["row_count"] == 1
+
+
+def test_snapshot_store_validates_metadata(tmp_path):
+    store = MissionStore(tmp_path / "snapshots-validation.sqlite3")
+    with pytest.raises(TypeError, match="partial"):
+        store.save_snapshot(
+            source="tasks", synced_at="now", partial=1,
+            row_count=1, payload="{}",
+        )
+    with pytest.raises(ValueError, match="row_count"):
+        store.save_snapshot(
+            source="tasks", synced_at="now", partial=False,
+            row_count=-1, payload="{}",
+        )
