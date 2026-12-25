@@ -46,6 +46,39 @@ test("message endpoint validates content type and payload", async () => {
   assert.equal(extraField.status, 400);
 });
 
+test("message endpoint rejects malformed and oversized declared lengths", async () => {
+  const headers = {
+    authorization: `Bearer ${env.COMMAND_CENTER_API_TOKEN}`,
+    "content-type": "application/json"
+  };
+  const malformed = await worker.fetch(request("/v1/director/message", {
+    method: "POST",
+    headers: { ...headers, "content-length": "not-a-number" },
+    body: JSON.stringify({ message: "bonjour" })
+  }), env);
+  assert.equal(malformed.status, 400);
+
+  const oversized = await worker.fetch(request("/v1/director/message", {
+    method: "POST",
+    headers: { ...headers, "content-length": "32001" },
+    body: JSON.stringify({ message: "bonjour" })
+  }), env);
+  assert.equal(oversized.status, 413);
+});
+
+test("message endpoint fails closed when provider configuration is missing", async () => {
+  const response = await worker.fetch(request("/v1/director/message", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${env.COMMAND_CENTER_API_TOKEN}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ message: "Bonjour" })
+  }), { ...env, OPENAI_API_KEY: "" });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "service_not_configured" });
+});
+
 test("valid request returns a draft and never exposes provider errors", async (t) => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
