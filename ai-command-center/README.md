@@ -231,7 +231,7 @@ Cet exemple déclenche un appel réel au fournisseur OpenAI si les variables d'e
 
 ## API sécurisée du Directeur IA
 
-Le module `director_api.py` expose un endpoint Bearer-authentifié `POST /v1/director/message`. Il transmet le texte au rôle Directeur via le runtime et renvoie un brouillon, sans outil ni action externe. Le service exige `COMMAND_CENTER_API_TOKEN`, `OPENAI_API_KEY` et `OPENAI_MODEL` pour démarrer. Le serveur intégré est réservé au développement local : la production doit utiliser un serveur adapté derrière HTTPS. Le schéma OpenAPI préparatoire pour une GPT Action se trouve dans `openapi/director-api.yaml`. Voir `DIRECTOR_API.md` pour les limites, la configuration et les étapes de raccordement.
+Le module `director_api.py` expose un endpoint Bearer-authentifié `POST /v1/director/message`. Il transmet le texte au rôle Directeur via le runtime et renvoie un brouillon, sans outil ni action externe. Le service exige `COMMAND_CENTER_API_TOKEN`, `OPENAI_API_KEY` et `OPENAI_MODEL` pour démarrer. Le serveur intégré est réservé au développement local : la production doit utiliser un serveur adapté derrière HTTPS. Le schéma OpenAPI préparatoire pour une GPT Action se trouve dans `openapi/director-api.yaml`. Le profil Docker `director-api` utilise Gunicorn et n'expose le port 8090 qu'en loopback ; un reverse proxy HTTPS et une limitation de débit restent obligatoires. Voir `DIRECTOR_API.md` et `CLOUD_SETUP.md` pour la configuration.
 
 
 ## Worker permanent du Directeur WhatsApp (opt-in)
@@ -254,3 +254,14 @@ docker compose logs -f command-center-whatsapp-worker
 ```
 
 Le profil démarre le webhook et le worker sur le même volume SQLite. Le webhook écoute sur le port hôte 127.0.0.1:8080 : un reverse proxy HTTPS public doit acheminer les requêtes Meta vers ce port. Le profil ne crée pas le compte Meta et n'active aucun envoi sortant. Ne pas lancer avant d'avoir configuré les secrets côté hôte et vérifié le partage du volume de données.
+
+
+## Préparation de déploiement de l'API
+
+L'image Docker installe Gunicorn via l'extra facultatif `production`. Le service API est isolé dans le profil Compose `director-api` et n'est pas lancé par défaut. Après configuration des secrets dans le fichier `.env` local de l'hôte (jamais commité) :
+
+```bash
+docker compose --profile director-api up -d --build command-center-director-api
+```
+
+Le port hôte `127.0.0.1:8090` doit rester privé et être desservi par un reverse proxy HTTPS avec limitation de débit. La préparation du code ne réserve aucun hébergement, domaine ou certificat et ne garantit pas un fonctionnement 24 h/24.
