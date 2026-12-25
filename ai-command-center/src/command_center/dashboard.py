@@ -12,6 +12,7 @@ class CommandCenterSnapshot:
     total_runs: int
     counts_by_status: dict[str, int]
     queue_counts_by_status: dict[str, int]
+    notion_snapshots: dict[str, dict[str, Any]]
     recent_runs: tuple[dict[str, Any], ...]
 
     @property
@@ -45,10 +46,12 @@ def build_snapshot(store: MissionStore, *, recent_limit: int = 20) -> CommandCen
         raise TypeError("store must be a MissionStore")
     counts = store.count_by_status()
     queue_counts = store.count_queue_by_status()
+    snapshots = store.latest_snapshots()
     recent = store.recent(recent_limit)
     return CommandCenterSnapshot(
         total_runs=sum(counts.values()),
         counts_by_status=counts,
         queue_counts_by_status=queue_counts,
+        notion_snapshots=snapshots,
         recent_runs=tuple(recent),
     )
