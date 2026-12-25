@@ -1,0 +1,17 @@
+services:
+  command-center-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mobistore-command-center-worker
+    restart: unless-stopped
+    init: true
+    volumes:
+      - command-center-data:/app/data
+    environment:
+      PYTHONUNBUFFERED: "1"
+    # Add provider credentials only through the host's secret manager.
+    # No external model provider is configured by this default image.
+
+volumes:
+  command-center-data:
