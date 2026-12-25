@@ -124,3 +124,54 @@ test("provider failure returns a sanitized error", async (t) => {
   const data = await response.json();
   assert.equal(JSON.stringify(data).includes("secret-bearing"), false);
 });
+
+
+test("message endpoint rejects invalid JSON, invalid UTF-8 and oversized actual bodies", async () => {
+  const headers = {
+    authorization: "Bearer " + env.COMMAND_CENTER_API_TOKEN,
+    "content-type": "application/json"
+  };
+  const invalidJson = await worker.fetch(request("/v1/director/message", {
+    method: "POST", headers, body: "{invalid"
+  }), env);
+  assert.equal(invalidJson.status, 400);
+
+  const invalidUtf8 = new Request("https://example.test/v1/director/message", {
+    method: "POST", headers, body: new Uint8Array([0xc3, 0x28])
+  });
+  assert.equal((await worker.fetch(invalidUtf8, env)).status, 400);
+
+  const oversized = await worker.fetch(request("/v1/director/message", {
+    method: "POST", headers, body: "x".repeat(32_001)
+  }), env);
+  assert.equal(oversized.status, 413);
+});
+
+test("message endpoint rejects a message over the character limit", async () => {
+  const response = await worker.fetch(request("/v1/director/message", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer " + env.COMMAND_CENTER_API_TOKEN,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ message: "x".repeat(12_001) })
+  }), env);
+  assert.equal(response.status, 400);
+});
+
+test("upstream HTTP errors are sanitized", async (t) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("private provider details", { status: 429 });
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const response = await worker.fetch(request("/v1/director/message", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer " + env.COMMAND_CENTER_API_TOKEN,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ message: "Bonjour" })
+  }), env);
+  assert.equal(response.status, 502);
+  assert.equal((await response.text()).includes("private provider details"), false);
+});
