@@ -43,6 +43,10 @@ class MissionEngine:
             })
 
     def register_handler(self, action: str, handler: Handler) -> None:
+        if not isinstance(action, str) or not action.strip():
+            raise ValueError("Handler action must be a non-empty string")
+        if not callable(handler):
+            raise TypeError("Handler must be callable")
         if classify_action(action) is RiskLevel.SENSITIVE:
             raise ValueError("Sensitive or unreviewed actions cannot be registered in the safe engine")
         self._handlers[action] = handler
