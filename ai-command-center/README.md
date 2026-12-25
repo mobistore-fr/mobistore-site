@@ -150,7 +150,9 @@ modifie pas Notion. Elle peut servir de base à un futur endpoint de supervision
 Le coordinateur peut placer une mission en attente avec `enqueue()`, puis
 traiter une seule mission à la fois avec `process_next()`. La prise en charge
 est atomique dans SQLite pour éviter que deux workers ne revendiquent la même
-mission. Chaque mission passe ensuite par le moteur de sécurité habituel :
+mission. Les missions restées en cours plus de 15 minutes sont automatiquement
+remises en attente lors du lancement d'un worker, pour récupérer après une
+interruption. Chaque mission passe ensuite par le moteur de sécurité habituel :
 les actions sensibles restent bloquées et sont enregistrées comme telles.
 Le CLI et l'instantané de supervision exposent les nombres de missions en
 attente et en cours.
