@@ -59,7 +59,7 @@ class DirectorAPI:
 
         authorization = environ.get("HTTP_AUTHORIZATION", "")
         expected = "Bearer " + self._api_token
-        if not isinstance(authorization, str) or not hmac.compare_digest(authorization, expected):
+        if not isinstance(authorization, str) or not hmac.compare_digest(authorization.encode("utf-8"), expected.encode("utf-8")):
             return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
 
         try:
