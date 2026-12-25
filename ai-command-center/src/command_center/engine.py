@@ -32,6 +32,11 @@ class MissionEngine:
         }
         self._audit_path = audit_path
 
+    @property
+    def available_actions(self) -> tuple[str, ...]:
+        """Return registered action names without exposing mutable handlers."""
+        return tuple(sorted(self._handlers))
+
     def _audit(self, mission: Mission, status: str, message: str) -> None:
         if self._audit_path is not None:
             record_event(self._audit_path, {
