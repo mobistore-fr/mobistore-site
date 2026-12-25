@@ -39,3 +39,16 @@ def test_empty_mission_fields_are_rejected(mission):
 def test_non_mission_input_is_rejected():
     with pytest.raises(TypeError):
         validate_mission(None)
+
+
+@pytest.mark.parametrize("field_name", ["agent", "action", "objective"])
+@pytest.mark.parametrize("invalid_value", [None, 123, ["not", "text"]])
+def test_non_string_mission_fields_are_rejected(field_name, invalid_value):
+    values = {
+        "agent": "research",
+        "action": "prepare_report",
+        "objective": "Research suppliers",
+    }
+    values[field_name] = invalid_value
+    with pytest.raises(TypeError, match=f"Mission {field_name} must be a string"):
+        validate_mission(Mission(**values))
