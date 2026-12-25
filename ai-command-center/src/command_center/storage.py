@@ -261,6 +261,17 @@ class MissionStore:
             ).fetchall()
             return [dict(row) for row in reversed(rows)]
 
+    def delete_conversation(self, *, session_id: str) -> int:
+        """Delete every stored message for one session and return the deleted count."""
+        if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128:
+            raise ValueError("session_id must be a non-empty string of at most 128 characters")
+        with self._connect() as db:
+            cursor = db.execute(
+                "DELETE FROM conversation_messages WHERE session_id = ?",
+                (session_id,),
+            )
+            return cursor.rowcount
+
     def save_snapshot(
         self, *, source: str, synced_at: str, partial: bool,
         row_count: int, payload: str
