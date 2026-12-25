@@ -3,6 +3,7 @@
 from .coordinator import MissionCoordinator
 from .dashboard import CommandCenterSnapshot, build_snapshot
 from .engine import ExecutionResult, MissionEngine
+from .model_gateway import ModelGateway, ModelRequest, ModelResponse, StubModelProvider
 from .orchestrator import Mission, MissionResult, validate_mission
 from .readiness import ReadinessCheck, ReadinessReport, build_readiness_report
 from .storage import MissionStore
@@ -11,12 +12,16 @@ __all__ = [
     "CommandCenterSnapshot",
     "ExecutionResult",
     "Mission",
+    "ModelGateway",
+    "ModelRequest",
+    "ModelResponse",
     "MissionCoordinator",
     "MissionEngine",
     "MissionResult",
     "MissionStore",
     "ReadinessCheck",
     "ReadinessReport",
+    "StubModelProvider",
     "build_readiness_report",
     "build_snapshot",
     "validate_mission",
