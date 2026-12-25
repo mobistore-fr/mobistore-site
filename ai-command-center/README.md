@@ -265,3 +265,10 @@ docker compose --profile director-api up -d --build command-center-director-api
 ```
 
 Le port hôte `127.0.0.1:8090` doit rester privé et être desservi par un reverse proxy HTTPS avec limitation de débit. La préparation du code ne réserve aucun hébergement, domaine ou certificat et ne garantit pas un fonctionnement 24 h/24.
+
+
+## Option d'hébergement sans VM : Cloudflare Workers
+
+Une version légère de l'API du Directeur est disponible dans `cloudflare/worker/`. Elle permet d'exposer le point d'entrée HTTPS sans serveur à maintenir. Lire `DIRECTOR_API.md` et `CLOUD_SETUP.md` avant déploiement.
+
+Cette version ne remplace pas encore les workers Python permanents, SQLite ni WhatsApp. Le plan Cloudflare gratuit a des quotas ; les appels au modèle OpenAI peuvent entraîner des coûts distincts. Aucun déploiement ni secret n'est configuré automatiquement.
