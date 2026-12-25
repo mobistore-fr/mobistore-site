@@ -45,6 +45,20 @@ class MissionStore:
                 CREATE INDEX IF NOT EXISTS idx_mission_queue_status_id
                 ON mission_queue(status, id)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS notion_snapshots (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source TEXT NOT NULL,
+                    synced_at TEXT NOT NULL,
+                    partial INTEGER NOT NULL,
+                    row_count INTEGER NOT NULL,
+                    payload TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_notion_snapshots_source_id
+                ON notion_snapshots(source, id DESC)
+            """)
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
@@ -194,3 +208,38 @@ class MissionStore:
                 (datetime.now(timezone.utc).isoformat(), cutoff),
             )
             return cursor.rowcount
+
+    def save_snapshot(
+        self, *, source: str, synced_at: str, partial: bool,
+        row_count: int, payload: str
+    ) -> int:
+        values = {"source": source, "synced_at": synced_at, "payload": payload}
+        for field_name, value in values.items():
+            if not isinstance(value, str):
+                raise TypeError(f"{field_name} must be a string")
+            if not value.strip():
+                raise ValueError(f"{field_name} cannot be empty")
+        if not isinstance(partial, bool):
+            raise TypeError("partial must be a boolean")
+        if not isinstance(row_count, int) or isinstance(row_count, bool) or row_count < 0:
+            raise ValueError("row_count must be a non-negative integer")
+        with self._connect() as db:
+            cursor = db.execute(
+                """INSERT INTO notion_snapshots
+                   (source, synced_at, partial, row_count, payload)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (source, synced_at, int(partial), row_count, payload),
+            )
+            return int(cursor.lastrowid)
+
+    def latest_snapshots(self) -> dict[str, dict[str, Any]]:
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT snapshot.* FROM notion_snapshots AS snapshot
+                   JOIN (
+                     SELECT source, MAX(id) AS latest_id
+                     FROM notion_snapshots GROUP BY source
+                   ) AS latest ON snapshot.id = latest.latest_id"""
+            ).fetchall()
+            return {str(row["source"]): dict(row) for row in rows}
