@@ -13,6 +13,8 @@ intégrations externes limitées.
 - Refus par défaut des actions inconnues et sensibles.
 - Journal d'audit JSONL et stockage local SQLite.
 - Synchronisation Notion en lecture seule, paginée, avec snapshots SQLite.
+- Récepteur webhook WhatsApp Cloud API (challenge, signature, expéditeur autorisé,
+  déduplication SQLite) ; le routage vers l'IA et l'envoi de réponses restent à faire.
 - Tests automatisés exécutés par GitHub Actions.
 
 Les rôles sont actuellement des définitions logicielles : ce ne sont pas sept
@@ -32,6 +34,7 @@ commerciales externes.
 - `model_gateway.py` : contrat indépendant du fournisseur de modèle et adaptateur simulé pour les tests.
 - `openai_provider.py` : adaptateur OpenAI Responses API, configuré uniquement par variables d'environnement.
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
+- `whatsapp_webhook.py` : vérification Meta et réception sécurisée de messages texte dans une inbox SQLite.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite, historique, file durable et snapshots Notion structurés.
 - `notion_client.py` : client REST Notion minimal.
@@ -84,19 +87,9 @@ missions avant de commencer le lot.
 ## Instantané de supervision
 
 Le module `dashboard.py` expose une vue synthétique et strictement en lecture
-seule de l'historique local :
-
-```python
-from command_center import MissionStore, build_snapshot
-
-snapshot = build_snapshot(MissionStore("data/command_center.sqlite3"))
-print(snapshot.total_runs, snapshot.completed_runs, snapshot.blocked_runs)
-for run in snapshot.recent_runs:
-    print(run["agent"], run["action"], run["status"])
-```
-
-Cet instantané prépare l'intégration d'une interface de supervision. Il ne
-constitue pas encore un tableau de bord web et ne déclenche aucune mission.
+seule de l'historique local. Cet instantané prépare l'intégration d'une interface
+de supervision ; il ne constitue pas encore un tableau de bord web et ne
+déclenche aucune mission.
 
 ## Synchronisation Notion
 
@@ -110,12 +103,10 @@ Voir [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md) et
 
 ## Diagnostic de disponibilité
 
-Le diagnostic vérifie le registre des rôles, les actions sûres enregistrées et la
-lecture du stockage SQLite. Il signale séparément l'absence éventuelle de
+Le diagnostic vérifie les composants locaux et signale l'absence éventuelle de
 `NOTION_API_KEY` sans afficher sa valeur et sans effectuer d'appel réseau.
 L'absence de ce secret est signalée comme une intégration optionnelle non prête,
 pas comme une panne du socle local.
-
 
 ## Contrat de connexion aux modèles IA
 
@@ -124,7 +115,6 @@ Un adaptateur simulé permet de tester les échanges sans réseau ; l'adaptateur
 OpenAI est disponible mais reste inactif tant que les variables d'environnement
 ne sont pas configurées. Les clés restent hors du dépôt.
 
-
 ## Routage des agents spécialisés
 
 `AgentRuntime` associe chaque rôle à ses consignes spécialisées et transmet la
@@ -132,7 +122,6 @@ demande au `ModelGateway`. Les sept rôles sont routables avec l'adaptateur de
 test. Le runtime peut aussi valider un plan de consultation multi-spécialistes
 avant de lancer les appels séquentiellement ; un plan invalide ne déclenche aucun
 appel partiel. Les rôles ne sont pas des processus autonomes permanents.
-
 
 ## Commande de diagnostic locale
 
@@ -145,7 +134,7 @@ command-center-status --database data/command_center.sqlite3
 ```
 
 La commande ne contacte aucun service externe, ne lance aucune mission et ne
-modifie pas Notion. Elle peut servir de base à un futur endpoint de supervision.
+modifie pas Notion.
 
 ## File de missions durable
 
@@ -155,51 +144,55 @@ est atomique dans SQLite pour éviter que deux workers ne revendiquent la même
 mission. Les missions restées en cours plus de 15 minutes sont automatiquement
 remises en attente lors du lancement d'un worker, pour récupérer après une
 interruption. Chaque mission passe ensuite par le moteur de sécurité habituel :
-les actions sensibles restent bloquées et sont enregistrées comme telles.
-Le CLI et l'instantané de supervision exposent les nombres de missions en
-attente et en cours.
+les actions sensibles restent bloquées.
 
-## Worker de missions (exécution ponctuelle)
-
-Une fois le paquet installé, le worker peut traiter au maximum une mission
-en attente par lancement :
+## Worker de missions
 
 ```bash
 command-center-worker --database data/command_center.sqlite3 --audit-log data/audit.jsonl
 ```
 
-Pour un worker en continu, ajoutez `--poll-seconds 30` à la commande. Le mode
-continu s'arrête proprement sur interruption du processus. Le worker ne fournit
-pas à lui seul un hébergement : il doit tourner sur une machine ou un conteneur
-maintenu en fonctionnement. Chaque mission passe par la politique de sécurité ;
-les actions sensibles ne sont pas exécutées.
+Pour un worker en continu, ajoutez `--poll-seconds 30`. Le worker doit tourner
+sur une machine ou un conteneur maintenu en fonctionnement.
 
-Les données Notion synchronisées en lecture seule sont également conservées
-dans une table dédiée `notion_snapshots`, distincte de l'historique des
-missions. Le diagnostic de supervision expose les métadonnées du dernier
-snapshot par source (date, nombre de lignes et indicateur partiel), sans
-modifier les données de Notion.
+Les données Notion synchronisées en lecture seule sont conservées dans une table
+dédiée `notion_snapshots`, distincte de l'historique des missions.
 
-### Activer le fournisseur OpenAI (facultatif)
+## Activer le fournisseur OpenAI (facultatif)
 
-Le dépôt contient maintenant un adaptateur vers l'API Responses. Il lit
-`OPENAI_API_KEY` et `OPENAI_MODEL` depuis l'environnement ; aucun secret
-n'est intégré au code. Exemple d'assemblage :
+Le fournisseur lit `OPENAI_API_KEY` et `OPENAI_MODEL` depuis l'environnement.
+Un appel réel n'a lieu que lorsque `invoke()` est exécuté avec des identifiants
+et un modèle configurés. Il peut générer des coûts API selon le compte et le
+modèle choisis. Le worker de file par défaut ne déclenche pas automatiquement
+des appels IA.
 
-```python
-from command_center import (
-    AgentRuntime,
-    ModelGateway,
-    OpenAIResponsesProvider,
-)
+## Webhook WhatsApp — état de préparation
 
-runtime = AgentRuntime(ModelGateway(OpenAIResponsesProvider()))
-answer = runtime.invoke("research", "Analyze the current task")
-print(answer.response.text)
+Le module `command_center.whatsapp_webhook` fournit un serveur WSGI standard
+sans dépendance externe. Il vérifie le challenge GET de Meta, contrôle la
+signature HMAC-SHA256 des notifications POST, limite la taille des requêtes,
+n'accepte que le numéro configuré et enregistre les identifiants de messages
+dans une inbox SQLite avec déduplication durable.
+
+Configuration côté serveur (voir aussi `.env.example`) :
+
+- `WHATSAPP_VERIFY_TOKEN`
+- `WHATSAPP_APP_SECRET`
+- `WHATSAPP_ALLOWED_SENDER`
+- `WHATSAPP_INBOX_DATABASE` (facultatif)
+- `WHATSAPP_WEBHOOK_HOST` et `WHATSAPP_WEBHOOK_PORT` (facultatifs)
+
+Lancement local :
+
+```bash
+command-center-whatsapp-webhook
 ```
 
-L'appel réel n'a lieu que lorsque `invoke()` est exécuté avec des identifiants
-et un modèle configurés. Le fournisseur limite par défaut la sortie à 1 200
-tokens et applique un délai d'attente réseau. Il peut générer des coûts API selon
-le compte et le modèle choisis. Le worker de file par défaut ne déclenche pas automatiquement
-des appels IA : cette activation reste explicite dans l'application.
+Le serveur écoute par défaut sur `127.0.0.1:8080` et doit être placé derrière
+un proxy HTTPS public avant toute configuration dans Meta. Les secrets ne
+doivent jamais être commités. Le module reçoit et stocke les messages ; il ne
+les transmet pas encore à un modèle IA et n'envoie aucune réponse WhatsApp.
+La prochaine étape de développement est le traitement de l'inbox par le
+Directeur IA, puis l'envoi des réponses via WhatsApp Cloud API.
+
+Voir [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md) pour le plan complet.
