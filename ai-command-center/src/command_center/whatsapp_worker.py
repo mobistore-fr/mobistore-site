@@ -9,7 +9,6 @@ import json
 import os
 import signal
 import threading
-import time
 from typing import TextIO
 
 from .agent_runtime import AgentRuntime
