@@ -96,3 +96,23 @@ Le service WhatsApp écoute sur `127.0.0.1:8080` côté hôte et doit aussi êtr
 ## Conditions d'hébergement et coût
 
 Ces fichiers préparent le déploiement mais ne créent pas un serveur, un domaine, un certificat TLS, un compte Meta ou des secrets. Un hôte Docker avec stockage persistant est requis. Les offres gratuites peuvent suspendre les services ou effacer le stockage : elles ne garantissent pas un worker 24 h/24. Le coût zéro ne peut donc pas être garanti pour une disponibilité permanente. Les appels OpenAI sont facturés séparément.
+
+
+## Hébergement gratuit envisagé : Oracle Cloud Always Free
+
+Pour conserver Docker, les workers continus et le volume SQLite, le meilleur candidat gratuit identifié à ce stade est une VM Oracle Cloud Infrastructure (OCI) explicitement éligible **Always Free**. La documentation Oracle annonce jusqu'à 2 OCPU et 12 Go de mémoire sur Ampere A1, ainsi qu'un quota de stockage bloc gratuit dans la région principale du compte. La capacité peut toutefois manquer dans certaines régions.
+
+Points de vigilance :
+- choisir uniquement des ressources marquées **Always Free** dans la console ; toute ressource hors quota peut être facturée ;
+- Oracle demande une carte de paiement pour la vérification du compte, avec une éventuelle autorisation temporaire ;
+- Oracle peut récupérer une VM Always Free jugée inactive selon ses seuils d'utilisation sur sept jours ;
+- garder les sauvegardes SQLite hors de la VM et vérifier régulièrement les alertes et consommations ;
+- le domaine éventuel, l'usage OpenAI et les services Meta ne sont pas inclus dans l'hébergement.
+
+Sources officielles à reconsulter au moment de créer le compte :
+- https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- https://www.oracle.com/cloud/free/
+
+Render Free n'est pas retenu pour les workers persistants : ses services gratuits s'endorment après 15 minutes sans trafic et leur système de fichiers local, dont SQLite, est éphémère. Fly.io propose un crédit mensuel de 5 USD sur son offre gratuite actuelle, mais l'usage au-delà de ce crédit devient payant. Ces offres ne garantissent donc pas un fonctionnement durable à coût nul.
+
+Aucun compte cloud n'a été créé et aucune ressource n'a été provisionnée. L'inscription, la validation de la carte et le choix final du fournisseur restent à effectuer par le propriétaire du compte.
