@@ -75,3 +75,47 @@ def test_recent_rejects_non_integer_limit(tmp_path, limit):
     store = MissionStore(tmp_path / "state.sqlite3")
     with pytest.raises(ValueError, match="integer between 1 and 100"):
         store.recent(limit)
+
+
+def test_queue_persists_pending_and_atomically_claims_oldest(tmp_path):
+    store = MissionStore(tmp_path / "queue.sqlite3")
+    first = store.enqueue(agent="research", action="prepare_report", objective="First")
+    second = store.enqueue(agent="finance", action="prepare_report", objective="Second")
+
+    claimed = store.claim_next()
+
+    assert claimed["id"] == first
+    assert claimed["status"] == "running"
+    assert store.claim_next()["id"] == second
+    assert store.claim_next() is None
+
+
+def test_queue_finishes_only_running_items(tmp_path):
+    store = MissionStore(tmp_path / "queue.sqlite3")
+    queue_id = store.enqueue(agent="research", action="prepare_report", objective="Review")
+
+    assert store.finish_queued(queue_id, status="completed", result="Done") is False
+    store.claim_next()
+    assert store.finish_queued(queue_id, status="completed", result="Done") is True
+    assert store.queue_items(status="completed")[0]["result"] == "Done"
+    assert store.finish_queued(queue_id, status="completed", result="Again") is False
+
+
+def test_queue_rejects_invalid_status_and_id(tmp_path):
+    store = MissionStore(tmp_path / "queue.sqlite3")
+    queue_id = store.enqueue(agent="research", action="prepare_report", objective="Review")
+    store.claim_next()
+    with pytest.raises(ValueError, match="terminal queue status"):
+        store.finish_queued(queue_id, status="pending", result="Not terminal")
+    with pytest.raises(ValueError, match="positive integer"):
+        store.finish_queued(True, status="completed", result="Invalid id")
+
+
+def test_queue_filters_and_validates_limits(tmp_path):
+    store = MissionStore(tmp_path / "queue.sqlite3")
+    store.enqueue(agent="research", action="prepare_report", objective="Review")
+    assert len(store.queue_items(status="pending")) == 1
+    with pytest.raises(ValueError, match="invalid queue status"):
+        store.queue_items(status="unknown")
+    with pytest.raises(ValueError, match="integer"):
+        store.queue_items(limit=True)
