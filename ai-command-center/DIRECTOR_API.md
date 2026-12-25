@@ -36,7 +36,7 @@ Le fichier OpenAPI est un contrat préparatoire pour une GPT Action. Avant confi
 4. Dans l'éditeur de GPT compatible avec Actions, importer le schéma OpenAPI et configurer l'authentification API Key / Bearer avec le même token.
 5. Tester uniquement des demandes sans action externe.
 
-Cette documentation ne crée pas le GPT, ne crée pas de conversation dédiée et ne configure aucun compte ChatGPT à la place du propriétaire. La disponibilité des GPTs personnalisés / Actions dépend du plan et de l'interface du compte. L'API ne conserve pas l'historique conversationnel: l'interface appelante doit fournir le contexte utile dans chaque message, ou une couche de sessions explicitement conçue devra être ajoutée.
+Cette documentation ne crée pas le GPT, ne crée pas de conversation dédiée et ne configure aucun compte ChatGPT à la place du propriétaire. La disponibilité des GPTs personnalisés / Actions dépend du plan et de l'interface du compte. Sur le service Python local, la mémoire conversationnelle SQLite est activée par défaut via `COMMAND_CENTER_DB_PATH` (par défaut `data/command_center.sqlite3`). Pour activer une session, le client envoie un `session_id` UUID dans le JSON avec `message`; l'API renvoie ce même identifiant. Le Directeur reçoit les 20 derniers messages de cette session. Sans `session_id`, la requête reste sans mémoire. Le client doit conserver un UUID distinct par conversation. La suppression d'une session est disponible dans la couche de stockage (`MissionStore.delete_conversation`) mais aucun endpoint HTTP de suppression n'est exposé.
 
 ## Coûts et sécurité
 
@@ -76,7 +76,7 @@ npx wrangler deploy
 
 Ne pas créer de fichier `.dev.vars` avec de vraies clés dans le dépôt. Utiliser les secrets du tableau de bord ou `npx wrangler secret put NOM_DU_SECRET` depuis un terminal privé. Le sous-domaine `workers.dev` fournit le point d'entrée HTTPS ; le domaine personnalisé est facultatif.
 
-Cette variante ne migre pas encore les workers Python, la file de missions SQLite ni la boîte de réception WhatsApp. Elle constitue uniquement le pont HTTP du Directeur. Elle ne conserve pas l'historique conversationnel : le client doit transmettre le contexte utile dans chaque requête.
+Cette variante ne migre pas encore les workers Python, la file de missions SQLite ni la boîte de réception WhatsApp. Elle constitue uniquement le pont HTTP du Directeur. Elle ne conserve pas l'historique conversationnel et n'accepte pas `session_id` : le client doit transmettre le contexte utile dans chaque requête. La mémoire SQLite décrite plus haut concerne uniquement le service Python local.
 
 Le plan Workers Free documente actuellement 100 000 requêtes par jour et 10 ms de CPU par invocation. Le temps d'attente réseau vers OpenAI n'est pas compté dans le temps CPU, mais les appels au modèle restent facturés par OpenAI. En cas de dépassement des quotas gratuits, les requêtes peuvent être refusées. Aucune disponibilité 24 h/24 n'est garantie par cette offre.
 
