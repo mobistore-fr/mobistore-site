@@ -29,6 +29,7 @@ commerciales externes.
 - `coordinator.py` : liaison entre exécution des missions et historique SQLite.
 - `dashboard.py` : instantané de supervision en lecture seule (volumes, statuts et missions récentes).
 - `readiness.py` : diagnostics locaux non intrusifs et contrôle de présence des identifiants Notion.
+- `model_gateway.py` : contrat indépendant du fournisseur de modèle et adaptateur simulé pour les tests.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite et historique des missions.
 - `notion_client.py` : client REST Notion minimal.
@@ -110,4 +111,13 @@ lecture du stockage SQLite. Il signale séparément l'absence éventuelle de
 `NOTION_API_KEY` sans afficher sa valeur et sans effectuer d'appel réseau.
 L'absence de ce secret est signalée comme une intégration optionnelle non prête,
 pas comme une panne du socle local.
+
+
+## Contrat de connexion aux modèles IA
+
+`ModelGateway` définit une interface commune pour brancher ultérieurement un
+fournisseur de modèle. Le fournisseur simulé permet de tester les échanges sans
+appel réseau ni clé API. Aucun fournisseur externe n'est activé à ce stade ;
+les clés devront rester dans l'environnement d'exécution ou dans un gestionnaire
+de secrets, jamais dans le dépôt.
 
