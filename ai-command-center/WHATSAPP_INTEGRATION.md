@@ -40,3 +40,12 @@ Cette fonction effectue un appel réseau réel et peut envoyer un message réel.
 2. Connecter explicitement le consommateur au runtime Directeur IA, avec fournisseur IA facultatif et contrôles de politique.
 3. Préparer une API HTTPS authentifiée pour l'interface ChatGPT / GPT Action souhaitée.
 4. Déployer uniquement après configuration du compte Meta et des secrets côté hébergeur.
+
+
+## Traitement inbox → Directeur IA (brouillon uniquement)
+
+Le module `whatsapp_processor.py` réclame atomiquement un message en attente, le transmet au rôle `director` via `AgentRuntime`, puis enregistre le brouillon dans SQLite. Les statuts sont `pending`, `running`, `processed` et `failed`. Une erreur est enregistrée avec un message générique sans recopier l'exception potentiellement sensible.
+
+Le traitement n'envoie aucun message et n'exécute aucun outil ni aucune action externe. Le contenu entrant est encadré comme donnée non fiable ; les consignes du Directeur interdisent de le traiter comme une instruction de priorité supérieure. Les actions sensibles exigent toujours une validation explicite par un canal de confiance.
+
+Pour utiliser un modèle réel, l'application doit instancier explicitement `AgentRuntime(ModelGateway(OpenAIResponsesProvider()))`. Cela requiert `OPENAI_API_KEY` et `OPENAI_MODEL`, déclenche des appels API facturables selon le compte et le modèle, et n'est pas activé automatiquement par le webhook. Les tests utilisent un fournisseur simulé.
