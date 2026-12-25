@@ -86,3 +86,40 @@ def test_coordinator_accepts_empty_batch(tmp_path):
         MissionEngine(), MissionStore(tmp_path / "missions.sqlite3")
     )
     assert coordinator.run_many([]) == []
+
+
+def test_coordinator_processes_queued_safe_mission_and_records_history(tmp_path):
+    store = MissionStore(tmp_path / "queue.sqlite3")
+    coordinator = MissionCoordinator(MissionEngine(), store)
+    queue_id = coordinator.enqueue(
+        Mission("research", "prepare_report", "Review supplier options")
+    )
+
+    result = coordinator.process_next()
+
+    assert result.status == "completed"
+    assert coordinator.history()[0]["objective"] == "Review supplier options"
+    assert store.queue_items(status="completed")[0]["id"] == queue_id
+
+
+def test_coordinator_blocks_sensitive_queued_mission_without_side_effect(tmp_path):
+    store = MissionStore(tmp_path / "queue.sqlite3")
+    coordinator = MissionCoordinator(MissionEngine(), store)
+    coordinator.enqueue(Mission("commercial", "make_purchase", "Buy stock"))
+
+    result = coordinator.process_next()
+
+    assert result.status == "approval_required"
+    assert store.queue_items(status="approval_required")[0]["result"]
+    assert coordinator.process_next() is None
+
+
+def test_coordinator_does_not_execute_invalid_queue_mission(tmp_path):
+    store = MissionStore(tmp_path / "queue.sqlite3")
+    store.enqueue(agent="unknown", action="prepare_report", objective="Invalid agent")
+    coordinator = MissionCoordinator(MissionEngine(), store)
+
+    with pytest.raises(KeyError, match="Unknown agent"):
+        coordinator.process_next()
+
+    assert store.queue_items(status="running")
