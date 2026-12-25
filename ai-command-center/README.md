@@ -30,6 +30,7 @@ commerciales externes.
 - `dashboard.py` : instantané de supervision en lecture seule (volumes, statuts et missions récentes).
 - `readiness.py` : diagnostics locaux non intrusifs et contrôle de présence des identifiants Notion.
 - `model_gateway.py` : contrat indépendant du fournisseur de modèle et adaptateur simulé pour les tests.
+- `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite et historique des missions.
 - `notion_client.py` : client REST Notion minimal.
@@ -120,4 +121,11 @@ fournisseur de modèle. Le fournisseur simulé permet de tester les échanges sa
 appel réseau ni clé API. Aucun fournisseur externe n'est activé à ce stade ;
 les clés devront rester dans l'environnement d'exécution ou dans un gestionnaire
 de secrets, jamais dans le dépôt.
+
+
+## Routage des agents spécialisés
+
+`AgentRuntime` associe chaque rôle à ses consignes spécialisées et transmet la
+demande au `ModelGateway`. Les sept rôles sont routables avec l'adaptateur de
+test ; ils ne sont pas encore des agents autonomes connectés à un modèle externe.
 
