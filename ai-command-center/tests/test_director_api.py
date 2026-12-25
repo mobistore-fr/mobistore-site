@@ -14,7 +14,7 @@ def make_app(response="Réponse du Directeur."):
 def call(app, *, method="POST", path="/v1/director/message", token=TOKEN, payload=None):
     body = json.dumps(payload if payload is not None else {"message": "Bonjour"}).encode()
     environ = {
-        "REQUEST_METHOD": method, "PATH_INFO": path, "CONTENT_LENGTH": str(len(body)),
+        "REQUEST_METHOD": method, "PATH_INFO": path, "CONTENT_LENGTH": str(len(body)), "CONTENT_TYPE": "application/json",
         "wsgi.input": io.BytesIO(body), "HTTP_AUTHORIZATION": "Bearer " + token,
     }
     result = {}
@@ -63,7 +63,7 @@ def test_authentication_is_required_before_body_parsing():
     app = make_app()
     body = b"{bad json"
     environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/v1/director/message",
-               "CONTENT_LENGTH": str(len(body)), "wsgi.input": io.BytesIO(body),
+               "CONTENT_LENGTH": str(len(body)), "CONTENT_TYPE": "application/json", "wsgi.input": io.BytesIO(body),
                "HTTP_AUTHORIZATION": "Bearer invalid"}
     result = {}
     def start_response(status, headers): result["status"] = status
@@ -75,3 +75,26 @@ def test_api_token_must_be_long_enough():
     import pytest
     with pytest.raises(ValueError):
         DirectorAPI(api_token="short", runtime=AgentRuntime(ModelGateway(StubModelProvider())))
+
+
+def test_rejects_non_json_content_type():
+    app = make_app()
+    body = b'{"message":"hello"}'
+    environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/v1/director/message",
+               "CONTENT_LENGTH": str(len(body)), "CONTENT_TYPE": "text/plain",
+               "wsgi.input": io.BytesIO(body), "HTTP_AUTHORIZATION": "Bearer " + TOKEN}
+    result = {}
+    def start_response(status, headers): result["status"] = status
+    app(environ, start_response)
+    assert result["status"] == "415 Unsupported Media Type"
+
+
+def test_rejects_oversized_body_before_reading():
+    app = make_app()
+    environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/v1/director/message",
+               "CONTENT_LENGTH": "32001", "CONTENT_TYPE": "application/json",
+               "wsgi.input": io.BytesIO(b""), "HTTP_AUTHORIZATION": "Bearer " + TOKEN}
+    result = {}
+    def start_response(status, headers): result["status"] = status
+    app(environ, start_response)
+    assert result["status"] == "413 Payload Too Large"
