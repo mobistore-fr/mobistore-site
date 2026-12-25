@@ -1,19 +1,19 @@
-# Isolation et sécurité des conversations — conception cible
+# Isolation et sécurité des conversations
 
 ## État actuel
 
-La mémoire SQLite est adaptée à un client de confiance unique. Le jeton Bearer actuel authentifie l'application, pas une personne distincte. Le champ `session_id` est un identifiant de conversation fourni par le client : il ne prouve ni l'identité ni la propriété de la session.
+La mémoire SQLite possède maintenant un `owner_id` par message. L'API peut associer plusieurs bearer tokens distincts à des `principal_id` configurés côté serveur. Le principal est déduit du token validé, jamais du JSON client. Chaque lecture, insertion et suppression interne est scoppée par propriétaire et session. Les anciennes lignes SQLite sont migrées vers `local-owner`.
 
 **Ne pas exposer cette API comme service multi-utilisateur** et ne jamais placer le jeton Bearer maître dans un navigateur, une application mobile distribuée ou un dépôt public.
 
-## Modèle cible avant ouverture multi-utilisateur
+## Limites restantes avant ouverture publique
 
-1. **Authentification en amont** : chaque utilisateur doit être authentifié par un fournisseur d'identité ou par une passerelle serveur fiable. L'identité (`principal_id`) est extraite du contexte d'authentification vérifié, jamais du JSON envoyé par le client.
-2. **Autorisation par propriétaire** : chaque conversation possède un `owner_id` immuable. Toutes les lectures, insertions et suppressions filtrent simultanément sur `owner_id` et `session_id`. Un UUID seul ne donne aucun droit d'accès.
-3. **Stockage** : ajouter `owner_id` non nul à chaque message, indexer `(owner_id, session_id, id)`, et migrer les anciennes données vers un propriétaire local explicite. La migration doit être testée sur une copie et ne doit pas supprimer les conversations existantes.
-4. **Création de session** : générer les identifiants côté serveur. Si un client fournit un identifiant, vérifier qu'il appartient au principal authentifié avant toute lecture ou écriture.
-5. **Suppression** : exposer une route de suppression seulement après authentification et contrôle de propriété ; exiger une méthode HTTP non idempotente protégée contre les requêtes intersites si une session navigateur est utilisée. Ne jamais permettre la suppression par simple connaissance d'un UUID.
-6. **Jetons** : ne pas partager le jeton d'administration entre utilisateurs. Préférer des jetons courts, révocables et à portée limitée ou une passerelle backend qui convertit l'identité utilisateur en principal interne.
+1. **Comptes et cycle de vie** : les bearer tokens statiques par principal fournissent une séparation technique, mais ne remplacent pas un vrai système de comptes. Ajouter provisionnement, rotation, révocation, expiration et récupération sécurisée des accès.
+2. **Authentification utilisateur** : pour un service public, préférer une passerelle serveur ou un fournisseur d'identité avec sessions utilisateur vérifiées.
+3. **Stockage** : réalisé — colonne `owner_id`, index `(owner_id, session_id, id)` et migration additive des anciennes données vers `local-owner`.
+4. **Création de session** : le client peut fournir un UUID, mais l'accès est toujours limité au principal authentifié; une session étrangère apparaît vide et ne peut pas être lue ou supprimée. Prévoir ultérieurement une création de session côté serveur.
+5. **Suppression** : la suppression reste une méthode interne SQLite scoppée par propriétaire; aucune route HTTP n'est exposée.
+6. **Jetons** : réalisé partiellement — tokens Bearer uniques par principal via `COMMAND_CENTER_API_TOKENS_JSON`; ils sont statiques et doivent rester côté serveur.
 7. **Journalisation et confidentialité** : ne jamais journaliser les messages, clés ou jetons. Limiter les données conservées, définir une durée de rétention et documenter la procédure d'effacement avant mise en production.
 8. **Tests obligatoires** : deux propriétaires ne peuvent ni lire, ni ajouter, ni supprimer les conversations de l'autre ; identifiant de session forgé refusé ; principal absent/refusé ; migration ancienne base ; concurrence et erreurs SQLite ; aucune fuite de contenu dans les réponses d'erreur.
 
@@ -27,4 +27,4 @@ La mémoire SQLite est adaptée à un client de confiance unique. Le jeton Beare
 
 ## Garde-fous
 
-La version actuelle ne met pas encore en œuvre ce modèle. Cette note est une spécification, pas une preuve de conformité ni une autorisation de déploiement. Tant que les étapes A à E ne sont pas terminées, conserver un accès privé à un seul client de confiance.
+La séparation par propriétaire est implémentée pour les conversations API, mais les tokens statiques ne constituent pas une authentification complète des utilisateurs. Garder l'API privée jusqu'à l'ajout du cycle de vie des comptes/tokens, à l'audit et à la validation complète. Aucun déploiement n'est autorisé par cette modification.
