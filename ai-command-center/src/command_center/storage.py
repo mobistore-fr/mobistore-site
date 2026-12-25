@@ -245,8 +245,8 @@ class MissionStore:
         with self._connect() as db:
             cursor = db.execute(
                 """INSERT INTO conversation_messages
-                   (session_id, created_at, role, content) VALUES (?, ?, ?, ?)""",
-                (session_id, datetime.now(timezone.utc).isoformat(), role, content),
+                   (owner_id, session_id, created_at, role, content) VALUES (?, ?, ?, ?, ?)""",
+                (owner_id, session_id, datetime.now(timezone.utc).isoformat(), role, content),
             )
             return int(cursor.lastrowid)
 
@@ -255,6 +255,8 @@ class MissionStore:
         owner_id: str = "local-owner",
     ) -> list[dict[str, Any]]:
         """Return the newest bounded message window in chronological order."""
+        if not isinstance(owner_id, str) or not owner_id.strip() or len(owner_id) > 128:
+            raise ValueError("owner_id must be a non-empty string of at most 128 characters")
         if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128:
             raise ValueError("session_id must be a non-empty string of at most 128 characters")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
@@ -262,11 +264,11 @@ class MissionStore:
         with self._connect() as db:
             db.row_factory = sqlite3.Row
             rows = db.execute(
-                """SELECT id, session_id, created_at, role, content
+                """SELECT id, owner_id, session_id, created_at, role, content
                    FROM conversation_messages
-                   WHERE session_id = ?
+                   WHERE owner_id = ? AND session_id = ?
                    ORDER BY id DESC LIMIT ?""",
-                (session_id, limit),
+                (owner_id, session_id, limit),
             ).fetchall()
             return [dict(row) for row in reversed(rows)]
 
