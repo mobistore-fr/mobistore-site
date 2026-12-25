@@ -60,8 +60,8 @@ class MissionStore:
             return int(cursor.lastrowid)
 
     def recent(self, limit: int = 20) -> list[dict[str, Any]]:
-        if not 1 <= limit <= 100:
-            raise ValueError("limit must be between 1 and 100")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
         with self._connect() as db:
             db.row_factory = sqlite3.Row
             rows = db.execute(
