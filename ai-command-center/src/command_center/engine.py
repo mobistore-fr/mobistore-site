@@ -58,6 +58,10 @@ class MissionEngine:
             return ExecutionResult("unsupported", message, checked)
         try:
             message = self._handlers[mission.action](mission)
+            if not isinstance(message, str):
+                raise TypeError("Handler result must be a string")
+            if not message.strip():
+                raise ValueError("Handler result cannot be empty")
         except Exception as exc:
             message = f"Handler failed: {type(exc).__name__}"
             self._audit(mission, "failed", message)
