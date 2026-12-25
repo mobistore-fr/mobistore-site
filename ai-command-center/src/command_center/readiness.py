@@ -71,5 +71,17 @@ def build_readiness_report(
         else "Notion sync is unavailable until NOTION_API_KEY is configured.",
     ))
 
+    model_configured = bool(
+        environment.get("OPENAI_API_KEY", "").strip()
+        and environment.get("OPENAI_MODEL", "").strip()
+    )
+    checks.append(ReadinessCheck(
+        "model_provider",
+        model_configured,
+        False,
+        "OpenAI provider is configured." if model_configured
+        else "Live model calls require OPENAI_API_KEY and OPENAI_MODEL.",
+    ))
+
     required_ready = all(check.ready for check in checks if check.required)
     return ReadinessReport(required_ready, tuple(checks))
