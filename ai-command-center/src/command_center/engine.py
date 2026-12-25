@@ -1,12 +1,13 @@
 """Safe mission engine with an explicit low-risk handler registry.
 
-This engine never performs external or irreversible actions. Sensitive actions
-remain blocked even when a mission has been approved; they require a separate,
-purpose-built integration and confirmation flow.
+Sensitive and unknown actions are blocked. Every completed decision is written
+to an optional append-only JSONL audit log.
 """
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
+from .audit import record_event
 from .orchestrator import Mission, MissionResult, validate_mission
 from .policy import classify_action, RiskLevel
 
@@ -25,25 +26,41 @@ def _prepare_report(mission: Mission) -> str:
 
 
 class MissionEngine:
-    def __init__(self) -> None:
+    def __init__(self, audit_path: str | Path | None = None) -> None:
         self._handlers: dict[str, Handler] = {
             "prepare_report": _prepare_report,
         }
+        self._audit_path = audit_path
+
+    def _audit(self, mission: Mission, status: str, message: str) -> None:
+        if self._audit_path is not None:
+            record_event(self._audit_path, {
+                "agent": mission.agent,
+                "action": mission.action,
+                "objective": mission.objective,
+                "status": status,
+                "message": message,
+            })
 
     def register_handler(self, action: str, handler: Handler) -> None:
         if classify_action(action) is RiskLevel.SENSITIVE:
-            raise ValueError("Sensitive actions cannot be registered in the safe engine")
+            raise ValueError("Sensitive or unreviewed actions cannot be registered in the safe engine")
         self._handlers[action] = handler
 
     def run(self, mission: Mission) -> ExecutionResult:
         checked = validate_mission(mission)
         if checked.status != "validated":
+            self._audit(mission, checked.status, checked.message)
             return ExecutionResult(checked.status, checked.message, checked)
         if mission.action not in self._handlers:
-            return ExecutionResult(
-                "unsupported",
-                f"No safe handler is registered for action: {mission.action}",
-                checked,
-            )
-        message = self._handlers[mission.action](mission)
+            message = f"No safe handler is registered for action: {mission.action}"
+            self._audit(mission, "unsupported", message)
+            return ExecutionResult("unsupported", message, checked)
+        try:
+            message = self._handlers[mission.action](mission)
+        except Exception as exc:
+            message = f"Handler failed: {type(exc).__name__}"
+            self._audit(mission, "failed", message)
+            return ExecutionResult("failed", message, checked)
+        self._audit(mission, "completed", message)
         return ExecutionResult("completed", message, checked)
