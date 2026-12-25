@@ -273,7 +273,9 @@ class MissionStore:
             return [dict(row) for row in reversed(rows)]
 
     def delete_conversation(self, *, session_id: str, owner_id: str = "local-owner") -> int:
-        """Delete every stored message for one session and return the deleted count."""
+        """Delete every stored message for one owner/session and return the deleted count."""
+        if not isinstance(owner_id, str) or not owner_id.strip() or len(owner_id) > 128:
+            raise ValueError("owner_id must be a non-empty string of at most 128 characters")
         if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128:
             raise ValueError("session_id must be a non-empty string of at most 128 characters")
         with self._connect() as db:
