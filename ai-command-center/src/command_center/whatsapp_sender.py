@@ -15,7 +15,7 @@ class WhatsAppCloudSender:
             raise ValueError("WhatsApp access token is required")
         if not isinstance(phone_number_id, str) or not re.fullmatch(r"[0-9]{5,30}", phone_number_id):
             raise ValueError("phone_number_id must contain 5 to 30 digits")
-        if not isinstance(graph_api_version, str) or not re.fullmatch(r"v[0-9]+\\.[0-9]+", graph_api_version):
+        if not isinstance(graph_api_version, str) or not re.fullmatch(r"v[0-9]+\.[0-9]+", graph_api_version):
             raise ValueError("graph_api_version must look like vNN.N")
         if not isinstance(timeout_seconds, int) or isinstance(timeout_seconds, bool) or timeout_seconds < 1:
             raise ValueError("timeout_seconds must be a positive integer")
