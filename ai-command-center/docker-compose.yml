@@ -15,9 +15,6 @@ services:
     # Add provider credentials only through the host's secret manager.
     # No external model provider is configured by this default image.
 
-volumes:
-  command-center-data:
-
   command-center-whatsapp-worker:
     build:
       context: .
@@ -36,3 +33,7 @@ volumes:
     command: ["command-center-whatsapp-worker", "--poll-seconds", "5", "--stale-after-seconds", "900"]
     # Opt-in only: creates Director drafts from inbound WhatsApp messages.
     # It never sends WhatsApp replies or executes external actions.
+
+volumes:
+  command-center-data:
+
