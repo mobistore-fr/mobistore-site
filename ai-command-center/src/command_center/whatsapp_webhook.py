@@ -47,6 +47,9 @@ class WhatsAppInbox:
                 "ON whatsapp_inbox(status, id)"
             )
             columns = {row[1] for row in db.execute("PRAGMA table_info(whatsapp_inbox)")}
+            if "updated_at" not in columns:
+                db.execute("ALTER TABLE whatsapp_inbox ADD COLUMN updated_at TEXT")
+                db.execute("UPDATE whatsapp_inbox SET updated_at = received_at WHERE updated_at IS NULL")
             if "processed_at" not in columns:
                 db.execute("ALTER TABLE whatsapp_inbox ADD COLUMN processed_at TEXT")
             if "result" not in columns:
@@ -80,8 +83,8 @@ class WhatsAppInbox:
             if row is None:
                 return None
             cursor = db.execute(
-                "UPDATE whatsapp_inbox SET status = 'running' WHERE id = ? AND status = 'pending'",
-                (row[0],),
+                "UPDATE whatsapp_inbox SET status = 'running', updated_at = ? WHERE id = ? AND status = 'pending'",
+                (datetime.now(timezone.utc).isoformat(), row[0]),
             )
             if cursor.rowcount != 1:
                 return None
@@ -100,9 +103,10 @@ class WhatsAppInbox:
             db.execute("PRAGMA busy_timeout = 10000")
             cursor = db.execute(
                 """UPDATE whatsapp_inbox
-                   SET status = ?, result = ?, error = ?, processed_at = ?
+                   SET status = ?, result = ?, error = ?, processed_at = ?, updated_at = ?
                    WHERE id = ? AND status = 'running'""",
-                (status, result, error, datetime.now(timezone.utc).isoformat(), message_row_id),
+                (status, result, error, datetime.now(timezone.utc).isoformat(),
+                 datetime.now(timezone.utc).isoformat(), message_row_id),
             )
             return cursor.rowcount == 1
 
@@ -117,7 +121,7 @@ class WhatsAppInbox:
             cursor = db.execute(
                 """UPDATE whatsapp_inbox
                    SET status = 'pending', error = '', result = ''
-                   WHERE status = 'running' AND received_at < ?""",
+                   WHERE status = 'running' AND updated_at < ?""",
                 (cutoff,),
             )
             return cursor.rowcount
