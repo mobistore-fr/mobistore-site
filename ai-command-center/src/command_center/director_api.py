@@ -22,6 +22,8 @@ MAX_BODY_BYTES = 32_000
 MAX_MESSAGE_CHARS = 12_000
 MAX_HISTORY_CHARS = 12_000
 MAX_HISTORY_MESSAGES = 20
+MAX_API_TOKENS = 100
+MAX_BEARER_CHARS = 512
 
 
 class DirectorAPIConfigError(ValueError):
@@ -45,12 +47,15 @@ class DirectorAPI:
         if api_tokens is not None:
             if not isinstance(api_tokens, dict) or not api_tokens:
                 raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKENS_JSON must be a non-empty object")
+            if len(api_tokens) + len(self._api_tokens) > MAX_API_TOKENS:
+                raise DirectorAPIConfigError("Too many API tokens configured")
             configured_values = list(self._api_tokens.values())
             for principal, token in api_tokens.items():
                 if (not isinstance(principal, str) or not principal.strip() or len(principal) > 128
+                        or (principal == "local-owner" and "local-owner" in self._api_tokens)
                         or not isinstance(token, str) or len(token) != 64
                         or any(char not in "0123456789abcdef" for char in token)):
-                    raise DirectorAPIConfigError("Each API principal needs a lowercase SHA-256 token digest")
+                    raise DirectorAPIConfigError("Each API principal needs a unique non-reserved ID and a lowercase SHA-256 token digest")
                 if token in configured_values:
                     raise DirectorAPIConfigError("API token digests must be unique per principal")
                 configured_values.append(token)
@@ -83,7 +88,7 @@ class DirectorAPI:
         authorization = environ.get("HTTP_AUTHORIZATION", "")
         presented = authorization[7:] if isinstance(authorization, str) and authorization.startswith("Bearer ") else ""
         owner_id = None
-        if presented:
+        if presented and len(presented) <= MAX_BEARER_CHARS:
             presented_digest = hashlib.sha256(presented.encode("utf-8")).hexdigest()
             for principal, configured_digest in self._api_tokens.items():
                 if hmac.compare_digest(presented_digest, configured_digest):
@@ -91,7 +96,10 @@ class DirectorAPI:
         if owner_id is None:
             return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
 
-        content_type = environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower()
+        raw_content_type = environ.get("CONTENT_TYPE", "")
+        if not isinstance(raw_content_type, str):
+            return self._respond(start_response, "415 Unsupported Media Type", {"error": "content_type_must_be_json"})
+        content_type = raw_content_type.split(";", 1)[0].strip().lower()
         if content_type != "application/json":
             return self._respond(start_response, "415 Unsupported Media Type", {"error": "content_type_must_be_json"})
 
