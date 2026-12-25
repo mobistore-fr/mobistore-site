@@ -1,37 +1,50 @@
-"""Read-only Notion synchronization into a local SQLite snapshot."""
+"""Read-only, paginated Notion synchronization into SQLite snapshots."""
 from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any
 
 from .notion_client import NotionClient
 from .notion_sources import DATA_SOURCES
 from .storage import MissionStore
 
 
-def sync_sources(client: NotionClient, store: MissionStore) -> dict[str, int]:
-    """Fetch first page from each configured source and persist a safe snapshot.
+def _fetch_all(client: NotionClient, source_id: str, *, max_pages: int = 1000) -> tuple[list[dict], bool]:
+    rows: list[dict] = []
+    cursor = None
+    for _ in range(max_pages):
+        response = client.query_data_source(
+            source_id, page_size=100, start_cursor=cursor
+        )
+        rows.extend(response.get("results", []))
+        if not response.get("has_more", False):
+            return rows, False
+        cursor = response.get("next_cursor")
+        if not cursor:
+            raise RuntimeError("Notion indicated more results but returned no next_cursor")
+    return rows, True
 
-    Pagination can be added later; current result reports has_more so callers can
-    detect incomplete snapshots rather than silently treating them as complete.
+
+def sync_sources(client: NotionClient, store: MissionStore) -> dict[str, int]:
+    """Fetch all available pages from each configured source and persist snapshots.
+
+    If a source exceeds max_pages, its snapshot is explicitly marked partial.
+    No Notion write endpoint is called.
     """
     summary: dict[str, int] = {}
     for key, source_id in DATA_SOURCES.items():
-        response = client.query_data_source(source_id, page_size=100)
-        rows = response.get("results", [])
+        rows, partial = _fetch_all(client, source_id)
         payload = {
             "source": key,
             "synced_at": datetime.now(timezone.utc).isoformat(),
-            "has_more": bool(response.get("has_more", False)),
-            "next_cursor": response.get("next_cursor"),
+            "partial": partial,
             "rows": rows,
         }
         store.save(
             agent="technical",
             action="notion_read_sync",
             objective=f"Read-only Notion snapshot: {key}",
-            status="partial" if payload["has_more"] else "completed",
+            status="partial" if partial else "completed",
             result=json.dumps(payload, ensure_ascii=False),
         )
         summary[key] = len(rows)
