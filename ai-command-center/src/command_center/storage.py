@@ -1,5 +1,4 @@
 """Persistent local mission store backed by SQLite."""
-import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,9 +21,19 @@ class MissionStore:
                     result TEXT NOT NULL
                 )
             """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_mission_runs_created_at
+                ON mission_runs(created_at DESC)
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_mission_runs_status
+                ON mission_runs(status)
+            """)
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.path)
+        db = sqlite3.connect(self.path, timeout=10)
+        db.execute("PRAGMA busy_timeout = 10000")
+        return db
 
     def save(self, *, agent: str, action: str, objective: str,
              status: str, result: str) -> int:
@@ -47,3 +56,10 @@ class MissionStore:
                 "SELECT * FROM mission_runs ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def count_by_status(self) -> dict[str, int]:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT status, COUNT(*) FROM mission_runs GROUP BY status"
+            ).fetchall()
+            return {str(status): int(count) for status, count in rows}
