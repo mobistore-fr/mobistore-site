@@ -10,6 +10,8 @@ services:
       - command-center-data:/app/data
     environment:
       PYTHONUNBUFFERED: "1"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
     # Add provider credentials only through the host's secret manager.
     # No external model provider is configured by this default image.
 
