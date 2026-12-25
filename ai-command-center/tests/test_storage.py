@@ -58,3 +58,10 @@ def test_save_rejects_blank_fields(tmp_path, field_name):
     values[field_name] = "  "
     with pytest.raises(ValueError, match=f"{field_name} cannot be empty"):
         store.save(**values)
+
+
+@pytest.mark.parametrize("limit", [True, 1.5, "5", None])
+def test_recent_rejects_non_integer_limits(tmp_path, limit):
+    store = MissionStore(tmp_path / "state.sqlite3")
+    with pytest.raises(ValueError, match="integer"):
+        store.recent(limit)
