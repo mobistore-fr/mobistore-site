@@ -46,6 +46,19 @@ class MissionStore:
                 ON mission_queue(status, id)
             """)
             db.execute("""
+                CREATE TABLE IF NOT EXISTS conversation_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+                    content TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_conversation_session_id
+                ON conversation_messages(session_id, id DESC)
+            """)
+            db.execute("""
                 CREATE TABLE IF NOT EXISTS notion_snapshots (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     source TEXT NOT NULL,
@@ -208,6 +221,45 @@ class MissionStore:
                 (datetime.now(timezone.utc).isoformat(), cutoff),
             )
             return cursor.rowcount
+
+    def add_conversation_message(
+        self, *, session_id: str, role: str, content: str
+    ) -> int:
+        """Persist one user/assistant turn, isolated by an opaque session ID."""
+        if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128:
+            raise ValueError("session_id must be a non-empty string of at most 128 characters")
+        if not isinstance(role, str) or role not in {"user", "assistant"}:
+            raise ValueError("role must be 'user' or 'assistant'")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("content must be a non-empty string")
+        if len(content) > 20_000:
+            raise ValueError("content must not exceed 20000 characters")
+        with self._connect() as db:
+            cursor = db.execute(
+                """INSERT INTO conversation_messages
+                   (session_id, created_at, role, content) VALUES (?, ?, ?, ?)""",
+                (session_id, datetime.now(timezone.utc).isoformat(), role, content),
+            )
+            return int(cursor.lastrowid)
+
+    def conversation_history(
+        self, *, session_id: str, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        """Return the newest bounded message window in chronological order."""
+        if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128:
+            raise ValueError("session_id must be a non-empty string of at most 128 characters")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT id, session_id, created_at, role, content
+                   FROM conversation_messages
+                   WHERE session_id = ?
+                   ORDER BY id DESC LIMIT ?""",
+                (session_id, limit),
+            ).fetchall()
+            return [dict(row) for row in reversed(rows)]
 
     def save_snapshot(
         self, *, source: str, synced_at: str, partial: bool,
