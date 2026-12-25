@@ -24,6 +24,14 @@ def build_status_payload(database_path: str) -> dict:
             "pending_queue_items": snapshot.pending_queue_items,
             "running_queue_items": snapshot.running_queue_items,
         },
+        "notion_sources": {
+            name: {
+                "synced_at": item["synced_at"],
+                "partial": bool(item["partial"]),
+                "row_count": item["row_count"],
+            }
+            for name, item in snapshot.notion_snapshots.items()
+        },
         "recent_runs": list(snapshot.recent_runs),
     }
 
