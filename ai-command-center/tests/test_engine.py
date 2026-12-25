@@ -73,3 +73,14 @@ def test_engine_rejects_invalid_handler_results(tmp_path, handler_result):
     result = engine.run(Mission("research", "prepare_report", "Validate handler output"))
     assert result.status == "failed"
     assert "Handler failed:" in result.message
+
+
+@pytest.mark.parametrize("action", ["", "  ", None, 12])
+def test_engine_rejects_invalid_handler_action_names(action):
+    with pytest.raises(ValueError, match="non-empty string"):
+        MissionEngine().register_handler(action, lambda mission: "ok")
+
+
+def test_engine_rejects_non_callable_handlers():
+    with pytest.raises(TypeError, match="callable"):
+        MissionEngine().register_handler("prepare_report", "not callable")
