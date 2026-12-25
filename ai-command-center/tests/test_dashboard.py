@@ -56,3 +56,16 @@ def test_dashboard_reports_pending_and_running_queue_counts(tmp_path):
     assert snapshot.pending_queue_items == 1
     assert snapshot.running_queue_items == 1
     assert snapshot.queue_counts_by_status == {"pending": 1, "running": 1}
+
+
+def test_dashboard_exposes_notion_snapshot_metadata(tmp_path):
+    store = MissionStore(tmp_path / "notion-dashboard.sqlite3")
+    store.save_snapshot(
+        source="tasks", synced_at="2026-12-25T01:00:00+00:00",
+        partial=True, row_count=12, payload='{"rows":[]}',
+    )
+
+    snapshot = build_snapshot(store)
+
+    assert snapshot.notion_snapshots["tasks"]["row_count"] == 12
+    assert snapshot.notion_snapshots["tasks"]["partial"] == 1
