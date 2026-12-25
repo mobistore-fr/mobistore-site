@@ -62,6 +62,6 @@ Variables requises : `OPENAI_API_KEY`, `OPENAI_MODEL` et `WHATSAPP_INBOX_DATABAS
 
 Le service Compose est protégé par le profil opt-in `whatsapp` :
 
-    docker compose --profile whatsapp up -d --build command-center-whatsapp-worker
+    docker compose --profile whatsapp up -d --build command-center-whatsapp-webhook command-center-whatsapp-worker
 
-Le webhook doit également être déployé et configuré pour utiliser le même volume/fichier SQLite. Le worker n'est pas démarré par défaut. Chaque message traité appelle le modèle OpenAI et peut entraîner des frais API distincts.
+Le profil Compose fournit également le webhook sur 127.0.0.1:8080 ; un reverse proxy HTTPS doit être configuré vers ce port. Les deux services partagent le même volume SQLite. Le profil n'est pas démarré par défaut. Chaque message traité appelle le modèle OpenAI et peut entraîner des frais API distincts.
