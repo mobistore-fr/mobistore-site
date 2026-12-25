@@ -130,7 +130,9 @@ de secrets, jamais dans le dépôt.
 
 `AgentRuntime` associe chaque rôle à ses consignes spécialisées et transmet la
 demande au `ModelGateway`. Les sept rôles sont routables avec l'adaptateur de
-test ; ils ne sont pas encore des agents autonomes connectés à un modèle externe.
+test. Le runtime peut aussi valider un plan de consultation multi-spécialistes
+avant de lancer les appels séquentiellement ; un plan invalide ne déclenche aucun
+appel partiel. Les rôles ne sont pas des processus autonomes permanents.
 
 
 ## Commande de diagnostic locale
