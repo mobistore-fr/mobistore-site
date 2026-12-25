@@ -203,8 +203,7 @@ Voir [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md) pour le plan complet.
 
 ## Envoi WhatsApp sortant
 
-Le module whatsapp_sender fournit un client minimal WhatsApp Cloud API. Il n'envoie rien automatiquement : un appel explicite à WhatsAppCloudSender.send_text() est nécessaire. Les paramètres WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID et WHATSAPP_GRAPH_API_VERSION restent côté serveur. Les tests simulent l'API et n'envoient aucun message réel. Le traitement de l'inbox vers le Directeur est disponible via `WhatsAppMessageProcessor`,
-mais son déclenchement reste manuel/explicite et aucun envoi de réponse n'est automatique.
+Le module whatsapp_sender fournit un client minimal WhatsApp Cloud API. Il n'envoie rien automatiquement : un appel explicite à WhatsAppCloudSender.send_text() est nécessaire. Les paramètres WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID et WHATSAPP_GRAPH_API_VERSION restent côté serveur. Les tests simulent l'API et n'envoient aucun message réel. Le traitement de l'inbox vers le Directeur est disponible via `WhatsAppMessageProcessor` et peut tourner en continu avec le worker opt-in `command-center-whatsapp-worker`. Aucun envoi de réponse n'est automatique.
 
 
 ## Traitement contrôlé de l'inbox WhatsApp
