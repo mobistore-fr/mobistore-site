@@ -7,6 +7,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import sqlite3
 import uuid
 from typing import Any
 from wsgiref.simple_server import make_server
@@ -18,6 +19,8 @@ from .storage import MissionStore
 
 MAX_BODY_BYTES = 32_000
 MAX_MESSAGE_CHARS = 12_000
+MAX_HISTORY_CHARS = 12_000
+MAX_HISTORY_MESSAGES = 20
 
 
 class DirectorAPIConfigError(ValueError):
@@ -102,12 +105,38 @@ class DirectorAPI:
         request_id = str(uuid.uuid4())
         history = []
         if session_id is not None:
-            history = self.store.conversation_history(session_id=session_id, limit=20)
-            self.store.add_conversation_message(session_id=session_id, role="user", content=message)
-        history_text = json.dumps(
-            [{"role": item["role"], "content": item["content"]} for item in history],
-            ensure_ascii=False,
-        )
+            try:
+                history = self.store.conversation_history(
+                    session_id=session_id, limit=MAX_HISTORY_MESSAGES
+                )
+                self.store.add_conversation_message(
+                    session_id=session_id, role="user", content=message
+                )
+            except sqlite3.Error:
+                return self._respond(start_response, "503 Service Unavailable", {
+                    "error": "conversation_storage_unavailable",
+                    "request_id": request_id,
+                })
+
+        # Keep the newest context first, with a hard character budget. A single
+        # oversized historical message is clipped from the left, preserving its
+        # most recent content rather than allowing unbounded prompt growth.
+        bounded_history = []
+        remaining = MAX_HISTORY_CHARS
+        for item in reversed(history):
+            if remaining <= 0:
+                break
+            content = item["content"]
+            if len(content) > remaining:
+                content = content[-remaining:]
+            candidate = {"role": item["role"], "content": content}
+            encoded = json.dumps(candidate, ensure_ascii=False)
+            if len(encoded) > remaining:
+                break
+            bounded_history.append(candidate)
+            remaining -= len(encoded)
+        bounded_history.reverse()
+        history_text = json.dumps(bounded_history, ensure_ascii=False)
         prompt = (
             "Tu es le Directeur IA du centre de commande. Réponds en français, "
             "de façon concrète et structurée. Analyse la demande, propose les étapes "
@@ -130,9 +159,15 @@ class DirectorAPI:
                 "message": "Le Directeur IA est temporairement indisponible. Réessaie plus tard.",
             })
         if session_id is not None:
-            self.store.add_conversation_message(
-                session_id=session_id, role="assistant", content=invocation.response.text
-            )
+            try:
+                self.store.add_conversation_message(
+                    session_id=session_id, role="assistant", content=invocation.response.text
+                )
+            except (sqlite3.Error, ValueError):
+                return self._respond(start_response, "503 Service Unavailable", {
+                    "error": "conversation_storage_unavailable",
+                    "request_id": request_id,
+                })
         return self._respond(start_response, "200 OK", {
             "request_id": request_id,
             **({"session_id": session_id} if session_id is not None else {}),
