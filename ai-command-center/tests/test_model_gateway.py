@@ -15,11 +15,11 @@ def test_stub_provider_generates_a_valid_response():
     assert response == ModelResponse("Plan ready", "stub", "deterministic")
 
 
-@pytest.mark.parametrize("request", [None, "invalid"])
-def test_gateway_rejects_invalid_requests(request):
+@pytest.mark.parametrize("invalid_input", [None, "invalid"])
+def test_gateway_rejects_invalid_requests(invalid_input):
     gateway = ModelGateway(StubModelProvider())
     with pytest.raises(TypeError, match="ModelRequest"):
-        gateway.generate(request)
+        gateway.generate(invalid_input)
 
 
 def test_gateway_rejects_empty_prompts():
