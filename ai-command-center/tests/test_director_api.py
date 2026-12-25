@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 from command_center.agent_runtime import AgentRuntime
@@ -253,7 +254,10 @@ def test_api_bearer_tokens_scope_conversation_to_authenticated_owner(tmp_path):
     store = MissionStore(tmp_path / "api-owner-scope.sqlite3")
     app = DirectorAPI(
         api_token=TOKEN,
-        api_tokens={"owner-a": token_a, "owner-b": token_b},
+        api_tokens={
+            "owner-a": hashlib.sha256(token_a.encode()).hexdigest(),
+            "owner-b": hashlib.sha256(token_b.encode()).hexdigest(),
+        },
         runtime=AgentRuntime(ModelGateway(StubModelProvider("Réponse."))),
         store=store,
     )
@@ -285,3 +289,47 @@ def test_api_rejects_owner_identity_in_client_payload():
         "owner_id": "owner-a",
     })
     assert result["status"] == "400 Bad Request"
+
+
+
+def test_api_rejects_malformed_or_duplicate_token_digests():
+    import pytest
+    from command_center.director_api import DirectorAPIConfigError
+
+    with pytest.raises(DirectorAPIConfigError, match="SHA-256"):
+        DirectorAPI(
+            api_token=TOKEN,
+            api_tokens={"owner-a": "not-a-digest"},
+            runtime=AgentRuntime(ModelGateway(StubModelProvider())),
+        )
+
+    digest = hashlib.sha256(b"a distinct long secret token for testing").hexdigest()
+    with pytest.raises(DirectorAPIConfigError, match="unique"):
+        DirectorAPI(
+            api_token=None,
+            api_tokens={"owner-a": digest, "owner-b": digest},
+            runtime=AgentRuntime(ModelGateway(StubModelProvider())),
+        )
+
+
+def test_revoked_digest_is_rejected_after_configuration_rotation(tmp_path):
+    token = "revoked-token-with-at-least-32-characters"
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    store = MissionStore(tmp_path / "revoked-token.sqlite3")
+    app = DirectorAPI(
+        api_token=None,
+        api_tokens={"owner-a": digest},
+        runtime=AgentRuntime(ModelGateway(StubModelProvider())),
+        store=store,
+    )
+    result = call(app, token=token, payload={"message": "Should fail"})
+    assert result["status"] == "200 OK"
+
+    revoked_app = DirectorAPI(
+        api_token=None,
+        api_tokens={"owner-b": hashlib.sha256(b"replacement token with enough entropy").hexdigest()},
+        runtime=AgentRuntime(ModelGateway(StubModelProvider())),
+        store=store,
+    )
+    rejected = call(revoked_app, token=token, payload={"message": "Must be rejected"})
+    assert rejected["status"] == "401 Unauthorized"
