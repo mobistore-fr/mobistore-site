@@ -9,6 +9,9 @@ description = "Cloud-ready, policy-controlled AI command center"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+command-center-status = "command_center.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 
