@@ -54,7 +54,8 @@ def test_openai_responses_provider_uses_runtime_config_and_extracts_text(monkeyp
     assert captured["url"] == "https://api.openai.com/v1/responses"
     assert captured["authorization"] == "Bearer test-secret"
     assert captured["body"] == {
-        "model": "test-model", "instructions": "System", "input": "User"
+        "model": "test-model", "instructions": "System", "input": "User",
+        "max_output_tokens": 1200,
     }
 
 
@@ -88,3 +89,11 @@ def test_openai_provider_rejects_missing_output_text(monkeypatch):
     )
     with pytest.raises(OpenAIProviderError, match="no output text"):
         provider.generate(ModelRequest("System", "User"))
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5])
+def test_openai_provider_rejects_invalid_output_token_limit(limit):
+    with pytest.raises(ValueError, match="max_output_tokens"):
+        OpenAIResponsesProvider(
+            api_key="secret", model="test-model", max_output_tokens=limit
+        )
