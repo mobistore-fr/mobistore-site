@@ -12,7 +12,7 @@ dependencies = []
 [project.scripts]
 command-center-status = "command_center.cli:main"
 command-center-worker = "command_center.worker:main"
-command-center-whatsapp-webhook = "command_center.whatsapp_webhook:main"
+command-center-whatsapp-webhook = "command_center.whatsapp_webhook:main"\ncommand-center-whatsapp-worker = "command_center.whatsapp_worker:main"
 command-center-director-api = "command_center.director_api:main"
 
 [project.optional-dependencies]
