@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local testing only. Never commit real values.
+COMMAND_CENTER_API_TOKEN=replace-with-at-least-32-random-characters
+OPENAI_API_KEY=replace-with-provider-key
+OPENAI_MODEL=replace-with-model-id
