@@ -180,3 +180,42 @@ def test_snapshot_store_validates_metadata(tmp_path):
             source="tasks", synced_at="now", partial=False,
             row_count=-1, payload="{}",
         )
+
+\n\ndef test_conversation_history_is_persistent_and_isolated_by_session(tmp_path):
+    store = MissionStore(tmp_path / "conversations.sqlite3")
+    store.add_conversation_message(session_id="session-a", role="user", content="Bonjour")
+    store.add_conversation_message(session_id="session-a", role="assistant", content="Bonjour !")
+    store.add_conversation_message(session_id="session-b", role="user", content="Autre session")
+
+    history = MissionStore(tmp_path / "conversations.sqlite3").conversation_history(
+        session_id="session-a"
+    )
+    assert [item["role"] for item in history] == ["user", "assistant"]
+    assert [item["content"] for item in history] == ["Bonjour", "Bonjour !"]
+
+
+def test_conversation_history_returns_latest_messages_in_chronological_order(tmp_path):
+    store = MissionStore(tmp_path / "conversations-window.sqlite3")
+    for number in range(5):
+        store.add_conversation_message(
+            session_id="s", role="user", content=f"message-{number}"
+        )
+    history = store.conversation_history(session_id="s", limit=2)
+    assert [item["content"] for item in history] == ["message-3", "message-4"]
+
+
+@pytest.mark.parametrize("role", ["system", "developer", "tool", "", None])
+def test_conversation_rejects_untrusted_roles(tmp_path, role):
+    store = MissionStore(tmp_path / "conversations-validation.sqlite3")
+    with pytest.raises(ValueError, match="role"):
+        store.add_conversation_message(session_id="s", role=role, content="hello")
+
+
+def test_conversation_rejects_invalid_session_and_oversized_content(tmp_path):
+    store = MissionStore(tmp_path / "conversations-validation.sqlite3")
+    with pytest.raises(ValueError, match="session_id"):
+        store.conversation_history(session_id="")
+    with pytest.raises(ValueError, match="20000"):
+        store.add_conversation_message(
+            session_id="s", role="user", content="x" * 20001
+        )
