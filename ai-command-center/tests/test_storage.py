@@ -181,7 +181,9 @@ def test_snapshot_store_validates_metadata(tmp_path):
             row_count=-1, payload="{}",
         )
 
-\n\ndef test_conversation_history_is_persistent_and_isolated_by_session(tmp_path):
+
+
+def test_conversation_history_is_persistent_and_isolated_by_session(tmp_path):
     store = MissionStore(tmp_path / "conversations.sqlite3")
     store.add_conversation_message(session_id="session-a", role="user", content="Bonjour")
     store.add_conversation_message(session_id="session-a", role="assistant", content="Bonjour !")
