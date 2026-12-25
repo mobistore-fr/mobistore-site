@@ -198,6 +198,7 @@ print(answer.response.text)
 ```
 
 L'appel réel n'a lieu que lorsque `invoke()` est exécuté avec des identifiants
-et un modèle configurés. Il peut générer des coûts API selon le compte et le
-modèle choisis. Le worker de file par défaut ne déclenche pas automatiquement
+et un modèle configurés. Le fournisseur limite par défaut la sortie à 1 200
+tokens et applique un délai d'attente réseau. Il peut générer des coûts API selon
+le compte et le modèle choisis. Le worker de file par défaut ne déclenche pas automatiquement
 des appels IA : cette activation reste explicite dans l'application.
