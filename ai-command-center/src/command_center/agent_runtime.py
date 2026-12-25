@@ -1,4 +1,5 @@
 """Role-aware runtime routing missions to a configured model gateway."""
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .agents import get_agent
@@ -30,6 +31,22 @@ class AgentRuntime:
         if not isinstance(gateway, ModelGateway):
             raise TypeError("gateway must be a ModelGateway")
         self.gateway = gateway
+
+    def invoke_many(
+        self, assignments: Iterable[tuple[str, str]]
+    ) -> list[AgentInvocation]:
+        """Validate a complete specialist plan, then dispatch sequentially."""
+        batch = tuple(assignments)
+        for assignment in batch:
+            if not isinstance(assignment, tuple) or len(assignment) != 2:
+                raise TypeError("each assignment must be an (agent_key, prompt) tuple")
+            agent_key, prompt = assignment
+            get_agent(agent_key)
+            if not isinstance(prompt, str):
+                raise TypeError("each specialist prompt must be a string")
+            if not prompt.strip():
+                raise ValueError("each specialist prompt must be non-empty")
+        return [self.invoke(agent_key, prompt) for agent_key, prompt in batch]
 
     def invoke(self, agent_key: str, user_prompt: str) -> AgentInvocation:
         agent = get_agent(agent_key)
