@@ -119,3 +119,27 @@ def test_queue_filters_and_validates_limits(tmp_path):
         store.queue_items(status="unknown")
     with pytest.raises(ValueError, match="integer"):
         store.queue_items(limit=True)
+
+
+def test_queue_requeues_abandoned_running_items(tmp_path):
+    import sqlite3
+
+    store = MissionStore(tmp_path / "recovery.sqlite3")
+    queue_id = store.enqueue(agent="research", action="prepare_report", objective="Recover")
+    store.claim_next()
+    with sqlite3.connect(store.path) as db:
+        db.execute(
+            "UPDATE mission_queue SET updated_at = ? WHERE id = ?",
+            ("2000-01-01T00:00:00+00:00", queue_id),
+        )
+
+    assert store.requeue_stale(older_than_seconds=60) == 1
+    assert store.queue_items(status="pending")[0]["id"] == queue_id
+    assert store.claim_next()["id"] == queue_id
+
+
+@pytest.mark.parametrize("age", [0, -1, True, 1.5])
+def test_queue_recovery_rejects_invalid_age(tmp_path, age):
+    store = MissionStore(tmp_path / "recovery-validation.sqlite3")
+    with pytest.raises(ValueError, match="positive integer"):
+        store.requeue_stale(older_than_seconds=age)
