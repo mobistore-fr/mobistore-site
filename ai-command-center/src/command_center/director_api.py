@@ -62,6 +62,10 @@ class DirectorAPI:
         if not isinstance(authorization, str) or not hmac.compare_digest(authorization.encode("utf-8"), expected.encode("utf-8")):
             return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
 
+        content_type = environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json":
+            return self._respond(start_response, "415 Unsupported Media Type", {"error": "content_type_must_be_json"})
+
         try:
             length = int(environ.get("CONTENT_LENGTH") or "0")
         except (TypeError, ValueError):
