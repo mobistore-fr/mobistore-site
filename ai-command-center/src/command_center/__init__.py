@@ -5,6 +5,7 @@ from .coordinator import MissionCoordinator
 from .dashboard import CommandCenterSnapshot, build_snapshot
 from .engine import ExecutionResult, MissionEngine
 from .model_gateway import ModelGateway, ModelRequest, ModelResponse, StubModelProvider
+from .openai_provider import OpenAIProviderError, OpenAIResponsesProvider
 from .orchestrator import Mission, MissionResult, validate_mission
 from .readiness import ReadinessCheck, ReadinessReport, build_readiness_report
 from .storage import MissionStore
@@ -18,6 +19,8 @@ __all__ = [
     "ModelGateway",
     "ModelRequest",
     "ModelResponse",
+    "OpenAIProviderError",
+    "OpenAIResponsesProvider",
     "MissionCoordinator",
     "MissionEngine",
     "MissionResult",
