@@ -5,7 +5,7 @@
 - Le webhook vérifie le challenge Meta et la signature HMAC-SHA256, limite la taille du corps, filtre l'expéditeur autorisé et enregistre les messages texte dans SQLite avec déduplication.
 - Le module d'envoi sortant sait envoyer un message texte via l'API Cloud lorsqu'une fonction applicative appelle explicitement send_text().
 - L'envoi n'est jamais déclenché à l'import du module ni automatiquement à la réception d'un webhook.
-- Le routage automatique inbox → Directeur IA → réponse WhatsApp n'est pas encore implémenté.
+- Un worker continu opt-in peut traiter inbox → Directeur IA et enregistrer un brouillon ; l'envoi WhatsApp automatique n'est pas activé.
 - Aucun compte Meta, secret, numéro, webhook public ou hébergement permanent n'est configuré par ce dépôt.
 
 ## Variables serveur
@@ -49,3 +49,18 @@ Le module `whatsapp_processor.py` réclame atomiquement un message en attente, l
 Le traitement n'envoie aucun message et n'exécute aucun outil ni aucune action externe. Le contenu entrant est encadré comme donnée non fiable ; les consignes du Directeur interdisent de le traiter comme une instruction de priorité supérieure. Les actions sensibles exigent toujours une validation explicite par un canal de confiance.
 
 Pour utiliser un modèle réel, l'application doit instancier explicitement `AgentRuntime(ModelGateway(OpenAIResponsesProvider()))`. Cela requiert `OPENAI_API_KEY` et `OPENAI_MODEL`, déclenche des appels API facturables selon le compte et le modèle, et n'est pas activé automatiquement par le webhook. Les tests utilisent un fournisseur simulé.
+
+
+## Worker continu opt-in
+
+La commande `command-center-whatsapp-worker` surveille l'inbox SQLite et génère des brouillons avec le rôle Directeur. Elle récupère les messages restés en état `running` depuis plus de 15 minutes au démarrage, journalise uniquement les identifiants/statuts et gère un arrêt propre via SIGINT/SIGTERM. Elle n'envoie aucun message WhatsApp et ne lance aucune action externe.
+
+Variables requises : `OPENAI_API_KEY`, `OPENAI_MODEL` et `WHATSAPP_INBOX_DATABASE` pointant vers le même fichier SQLite persistant que le webhook. Exemple de lancement :
+
+    command-center-whatsapp-worker --poll-seconds 5 --stale-after-seconds 900
+
+Le service Compose est protégé par le profil opt-in `whatsapp` :
+
+    docker compose --profile whatsapp up -d --build command-center-whatsapp-worker
+
+Le webhook doit également être déployé et configuré pour utiliser le même volume/fichier SQLite. Le worker n'est pas démarré par défaut. Chaque message traité appelle le modèle OpenAI et peut entraîner des frais API distincts.
