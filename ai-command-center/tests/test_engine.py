@@ -52,3 +52,15 @@ def test_engine_contains_handler_exceptions(tmp_path):
     result = engine.run(Mission("research", "prepare_report", "Cause test failure"))
     assert result.status == "failed"
     assert "ZeroDivisionError" in result.message
+
+
+def test_audit_timestamp_cannot_be_overridden_by_event(tmp_path):
+    from datetime import datetime
+    from command_center.audit import record_event
+
+    log = tmp_path / "events.jsonl"
+    record_event(log, {"action": "prepare_report", "timestamp": "forged"})
+    event = json.loads(log.read_text(encoding="utf-8").strip())
+    assert event["timestamp"] != "forged"
+    # The generated timestamp must be parseable as an ISO-8601 datetime.
+    datetime.fromisoformat(event["timestamp"])
