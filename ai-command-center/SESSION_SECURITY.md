@@ -13,7 +13,7 @@ La mémoire SQLite possède maintenant un `owner_id` par message. L'API peut ass
 3. **Stockage** : réalisé — colonne `owner_id`, index `(owner_id, session_id, id)` et migration additive des anciennes données vers `local-owner`.
 4. **Création de session** : le client peut fournir un UUID, mais l'accès est toujours limité au principal authentifié; une session étrangère apparaît vide et ne peut pas être lue ou supprimée. Prévoir ultérieurement une création de session côté serveur.
 5. **Suppression** : la suppression reste une méthode interne SQLite scoppée par propriétaire; aucune route HTTP n'est exposée.
-6. **Jetons** : réalisé partiellement — tokens Bearer uniques par principal via `COMMAND_CENTER_API_TOKENS_JSON`; ils sont statiques et doivent rester côté serveur.
+6. **Jetons** : réalisé partiellement — tokens Bearer uniques par principal via `COMMAND_CENTER_API_TOKENS_JSON`; seuls leurs digests SHA-256 sont conservés en mémoire par l'API. Rotation/révocation par remplacement ou retrait du digest dans la configuration puis redémarrage. Pas encore d'expiration automatique ni de console d'administration.
 7. **Journalisation et confidentialité** : ne jamais journaliser les messages, clés ou jetons. Limiter les données conservées, définir une durée de rétention et documenter la procédure d'effacement avant mise en production.
 8. **Tests obligatoires** : deux propriétaires ne peuvent ni lire, ni ajouter, ni supprimer les conversations de l'autre ; identifiant de session forgé refusé ; principal absent/refusé ; migration ancienne base ; concurrence et erreurs SQLite ; aucune fuite de contenu dans les réponses d'erreur.
 
