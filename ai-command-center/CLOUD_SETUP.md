@@ -57,8 +57,8 @@ Un second worker est disponible mais reste désactivé par défaut. Il traite le
 Pour l'activer volontairement après configuration de `OPENAI_API_KEY` et `OPENAI_MODEL` dans l'environnement du serveur :
 
 ```bash
-docker compose --profile whatsapp up -d --build command-center-whatsapp-worker
+docker compose --profile whatsapp up -d --build command-center-whatsapp-webhook command-center-whatsapp-worker
 docker compose logs -f command-center-whatsapp-worker
 ```
 
-Le webhook WhatsApp doit être hébergé séparément et utiliser exactement le même fichier SQLite persistant que le worker. Le profil Compose partage le volume `command-center-data` ; adapter le service webhook à ce volume avant activation. Chaque message traité déclenche un appel au modèle OpenAI, susceptible d'être facturé. Le worker ne fait aucun envoi sortant.
+Le profil Compose démarre aussi le webhook, les deux services partageant le volume `command-center-data`. Le webhook est publié uniquement sur `127.0.0.1:8080` ; configurer un reverse proxy HTTPS public vers ce port avant de renseigner l'URL dans Meta. Chaque message traité déclenche un appel au modèle OpenAI, susceptible d'être facturé. Le worker ne fait aucun envoi sortant.
