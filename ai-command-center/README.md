@@ -27,6 +27,7 @@ commerciales externes.
 - `policy.py` : classification des risques, refus par défaut.
 - `engine.py` : exécution des handlers autorisés et capture des erreurs.
 - `coordinator.py` : liaison entre exécution des missions et historique SQLite.
+- `dashboard.py` : instantané de supervision en lecture seule (volumes, statuts et missions récentes).
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite et historique des missions.
 - `notion_client.py` : client REST Notion minimal.
@@ -73,6 +74,23 @@ print(coordinator.history(limit=10))
 
 Les missions bloquées sont également enregistrées dans l'historique. Une mission
 validée n'implique pas qu'une action externe a été exécutée.
+
+## Instantané de supervision
+
+Le module `dashboard.py` expose une vue synthétique et strictement en lecture
+seule de l'historique local :
+
+```python
+from command_center import MissionStore, build_snapshot
+
+snapshot = build_snapshot(MissionStore("data/command_center.sqlite3"))
+print(snapshot.total_runs, snapshot.completed_runs, snapshot.blocked_runs)
+for run in snapshot.recent_runs:
+    print(run["agent"], run["action"], run["status"])
+```
+
+Cet instantané prépare l'intégration d'une interface de supervision. Il ne
+constitue pas encore un tableau de bord web et ne déclenche aucune mission.
 
 ## Synchronisation Notion
 
