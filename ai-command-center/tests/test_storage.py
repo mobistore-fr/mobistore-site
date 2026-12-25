@@ -221,3 +221,55 @@ def test_conversation_rejects_invalid_session_and_oversized_content(tmp_path):
         store.add_conversation_message(
             session_id="s", role="user", content="x" * 20001
         )
+
+
+
+def test_conversation_messages_are_isolated_by_owner(tmp_path):
+    store = MissionStore(tmp_path / "owner-isolation.sqlite3")
+    store.add_conversation_message(
+        owner_id="owner-a", session_id="shared-session", role="user", content="private A"
+    )
+    store.add_conversation_message(
+        owner_id="owner-b", session_id="shared-session", role="user", content="private B"
+    )
+
+    assert [m["content"] for m in store.conversation_history(
+        owner_id="owner-a", session_id="shared-session"
+    )] == ["private A"]
+    assert [m["content"] for m in store.conversation_history(
+        owner_id="owner-b", session_id="shared-session"
+    )] == ["private B"]
+    assert store.delete_conversation(
+        owner_id="owner-a", session_id="shared-session"
+    ) == 1
+    assert [m["content"] for m in store.conversation_history(
+        owner_id="owner-b", session_id="shared-session"
+    )] == ["private B"]
+
+
+def test_existing_conversation_database_migrates_to_local_owner(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy-conversations.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE conversation_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+            content TEXT NOT NULL
+        )""")
+        db.execute(
+            "INSERT INTO conversation_messages(session_id, created_at, role, content) VALUES (?, ?, ?, ?)",
+            ("legacy-session", "2026-01-01T00:00:00+00:00", "user", "keep me"),
+        )
+
+    store = MissionStore(path)
+    history = store.conversation_history(
+        owner_id="local-owner", session_id="legacy-session"
+    )
+    assert len(history) == 1
+    assert history[0]["content"] == "keep me"
+    assert store.conversation_history(
+        owner_id="someone-else", session_id="legacy-session"
+    ) == []
