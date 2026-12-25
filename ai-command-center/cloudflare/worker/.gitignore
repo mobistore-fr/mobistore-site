@@ -1,0 +1,7 @@
+.dev.vars
+.dev.vars.*
+node_modules/
+.wrangler/
+.env
+.env.*
+!.env.example
