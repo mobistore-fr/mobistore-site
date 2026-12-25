@@ -136,7 +136,7 @@ class DirectorAPI:
                 content_budget = max(0, remaining - overhead)
                 if content_budget == 0:
                     break
-                candidate["content"] = content[-content_budget:]
+                candidate["content"] = content[:content_budget]
                 encoded = json.dumps(candidate, ensure_ascii=False)
             if len(encoded) > remaining:
                 break
