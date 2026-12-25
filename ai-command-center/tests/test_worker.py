@@ -41,3 +41,33 @@ def test_worker_cli_prints_json(tmp_path, capsys):
     output = json.loads(capsys.readouterr().out)
     assert code == 0
     assert output["processed"] is True
+
+
+def test_worker_polling_runs_requested_cycles_without_real_sleep(monkeypatch, capsys):
+    import command_center.worker as worker
+
+    calls = []
+    monkeypatch.setattr(
+        worker,
+        "process_one",
+        lambda database, audit_log: calls.append((database, audit_log)) or {
+            "processed": False, "status": "idle", "message": "No pending mission."
+        },
+    )
+    monkeypatch.setattr(worker.time, "sleep", lambda seconds: None)
+
+    cycles = worker.run_polling(
+        "queue.sqlite3", "audit.jsonl", poll_seconds=5, max_cycles=3
+    )
+
+    assert cycles == 3
+    assert len(calls) == 3
+    assert capsys.readouterr().out.count('"status": "idle"') == 3
+
+
+def test_worker_polling_rejects_invalid_interval():
+    import pytest
+    from command_center.worker import run_polling
+
+    with pytest.raises(ValueError, match="positive integer"):
+        run_polling("queue.sqlite3", None, poll_seconds=0, max_cycles=1)
