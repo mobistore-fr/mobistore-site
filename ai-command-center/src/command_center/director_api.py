@@ -7,7 +7,6 @@ from __future__ import annotations
 import hmac
 import json
 import os
-import re
 import uuid
 from typing import Any
 from wsgiref.simple_server import make_server
