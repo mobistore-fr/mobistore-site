@@ -21,6 +21,10 @@ def test_sync_reads_all_sources_and_persists_snapshots(tmp_path):
     rows = store.recent(100)
     assert len(rows) == len(DATA_SOURCES)
     assert all(row["action"] == "notion_read_sync" for row in rows)
+    snapshots = store.latest_snapshots()
+    assert set(snapshots) == set(DATA_SOURCES)
+    assert all(item["row_count"] == 1 for item in snapshots.values())
+    assert all(item["partial"] == 0 for item in snapshots.values())
 
 
 class PaginatedFakeClient:
