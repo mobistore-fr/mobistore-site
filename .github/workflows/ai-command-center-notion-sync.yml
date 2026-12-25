@@ -31,16 +31,20 @@ jobs:
           cache-dependency-path: ai-command-center/pyproject.toml
       - name: Install package
         run: python -m pip install -e .
-      - name: Report missing Notion credential
-        if: ${{ secrets.NOTION_API_KEY == '' }}
-        run: echo 'Notion sync not run: add NOTION_API_KEY to repository Actions secrets.'
-      - name: Run read-only Notion sync
-        if: ${{ secrets.NOTION_API_KEY != '' }}
+      - name: Run read-only Notion sync or report missing credential
         env:
           NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
-        run: python -m command_center.sync_cli
+        shell: bash
+        run: |
+          if [ -z "$NOTION_API_KEY" ]; then
+            echo 'NOTION_SYNC_STATUS=skipped' >> "$GITHUB_OUTPUT"
+            echo 'Notion sync not run: add NOTION_API_KEY to repository Actions secrets.'
+          else
+            echo 'NOTION_SYNC_STATUS=started' >> "$GITHUB_OUTPUT"
+            python -m command_center.sync_cli
+          fi
       - name: Upload local sync database
-        if: ${{ always() && secrets.NOTION_API_KEY != '' && hashFiles('ai-command-center/data/command_center.sqlite3') != '' }}
+        if: ${{ always() && hashFiles('ai-command-center/data/command_center.sqlite3') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: notion-sync-snapshot-${{ github.run_id }}
