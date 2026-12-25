@@ -98,3 +98,17 @@ def test_rejects_oversized_body_before_reading():
     def start_response(status, headers): result["status"] = status
     app(environ, start_response)
     assert result["status"] == "413 Payload Too Large"
+
+
+def test_provider_failure_returns_sanitized_gateway_error():
+    class BrokenProvider:
+        def generate(self, request):
+            raise RuntimeError("private credential must never be exposed")
+    runtime = AgentRuntime(ModelGateway(BrokenProvider()))
+    app = DirectorAPI(api_token=TOKEN, runtime=runtime)
+    result = call(app)
+    payload = json.loads(result["body"])
+    assert result["status"] == "502 Bad Gateway"
+    assert payload["error"] == "director_unavailable"
+    assert "private credential" not in result["body"].decode()
+    assert "request_id" in payload
