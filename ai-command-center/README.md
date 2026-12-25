@@ -154,3 +154,16 @@ mission. Chaque mission passe ensuite par le moteur de sécurité habituel :
 les actions sensibles restent bloquées et sont enregistrées comme telles.
 Le CLI et l'instantané de supervision exposent les nombres de missions en
 attente et en cours.
+
+## Worker de missions (exécution ponctuelle)
+
+Une fois le paquet installé, le worker peut traiter au maximum une mission
+en attente par lancement :
+
+```bash
+command-center-worker --database data/command_center.sqlite3 --audit-log data/audit.jsonl
+```
+
+Le worker n'est pas un service permanent. Il peut être lancé par un ordonnanceur
+ou un service d'hébergement ultérieur. Chaque mission est toujours filtrée par
+la politique de sécurité du moteur ; les actions sensibles ne sont pas exécutées.
