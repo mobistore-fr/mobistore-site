@@ -52,6 +52,7 @@ class MissionCoordinator:
 
     def process_next(self) -> ExecutionResult | None:
         """Claim and execute at most one queued mission through the safe engine."""
+        self.store.requeue_stale()
         item = self.store.claim_next()
         if item is None:
             return None
