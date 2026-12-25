@@ -1,24 +1,64 @@
 # AI Command Center
 
-Espace de travail isolé pour le système d'agents IA.
+Socle Python isolé du centre de commande multi-agents Mobistore. Le projet est
+conçu pour évoluer par étapes, avec une politique de refus par défaut et des
+intégrations externes limitées.
 
-## Objectif
-Construire progressivement un centre de commande cloud, avec exécution planifiée, journalisation, contrôles et intégrations.
+## État actuel
 
-## Principes
-- Ne pas modifier le site Mobistore existant.
-- Aucun secret, jeton ou clé API dans le dépôt.
-- Configuration par variables d'environnement / secrets de plateforme.
-- Actions externes sensibles soumises à validation.
-- Chaque automatisation doit être testable, journalisée et réversible lorsque possible.
+- Registre de sept rôles spécialisés : directeur, business, commercial,
+  technique, finance, recherche et qualité.
+- Validation déterministe des missions avant exécution.
+- Moteur d'exécution limité aux handlers explicitement autorisés.
+- Refus par défaut des actions inconnues et sensibles.
+- Journal d'audit JSONL et stockage local SQLite.
+- Synchronisation Notion en lecture seule, paginée, avec snapshots SQLite.
+- Tests automatisés exécutés par GitHub Actions.
 
-## Architecture initiale
-- `orchestrator/` : orchestration des missions.
-- `agents/` : modules spécialisés.
-- `integrations/` : connecteurs externes.
-- `automation/` : tâches planifiées et workflows cloud.
-- `docs/` : architecture, décisions et procédures.
-- `tests/` : tests automatisés.
+Les rôles sont actuellement des définitions logicielles : ce ne sont pas sept
+processus IA autonomes déjà déployés. Le moteur actuel prépare et exécute
+uniquement les handlers locaux enregistrés ; il ne réalise pas d'actions
+commerciales externes.
 
-## État
-Socle documentaire initial. Aucun déploiement ni aucune action externe n'est activé.
+## Architecture
+
+- `src/command_center/agents.py` : registre des rôles spécialisés.
+- `orchestrator.py` : validation des missions et autorisations.
+- `policy.py` : classification des risques, refus par défaut.
+- `engine.py` : exécution des handlers autorisés et capture des erreurs.
+- `audit.py` : journal d'audit JSONL.
+- `storage.py` : persistance SQLite et historique des missions.
+- `notion_client.py` : client REST Notion minimal.
+- `sync.py` / `sync_cli.py` : synchronisation Notion en lecture seule.
+- `tests/` : tests unitaires et tests de régression.
+
+## Sécurité et limites
+
+- Ne pas modifier le site Mobistore existant ni la branche `main`.
+- Aucun secret, jeton ou clé API dans le dépôt ou le frontend.
+- Les actions inconnues sont sensibles par défaut.
+- Les achats, paiements, publications, emails externes, suppressions,
+  changements d'accès et acceptations de contrats ne sont pas exécutés.
+- La synchronisation Notion actuelle ne fait aucune écriture dans Notion.
+- Les intégrations cloud nécessitent leurs propres secrets et autorisations.
+- GitHub Actions fournit une exécution planifiée best-effort, pas un serveur
+  permanent 24 h/24.
+
+## Développement local
+
+Depuis ce dossier, avec Python 3.11 ou supérieur :
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```
+
+## Synchronisation Notion
+
+La synchronisation nécessite `NOTION_API_KEY` configurée dans l'environnement
+d'exécution ou dans les secrets GitHub Actions. Sans ce secret, le workflow
+indique explicitement que la synchronisation est ignorée. Le connecteur Notion
+de ChatGPT ne transmet pas automatiquement son accès au runner GitHub.
+
+Voir [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md) et
+[CLOUD_SETUP.md](CLOUD_SETUP.md) avant toute activation.
