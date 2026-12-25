@@ -30,12 +30,21 @@ class DirectorAPIConfigError(ValueError):
 class DirectorAPI:
     """Bearer-authenticated endpoint that returns a Director response draft."""
 
-    def __init__(self, *, api_token: str, runtime: AgentRuntime, store: MissionStore | None = None) -> None:
+    def __init__(self, *, api_token: str, runtime: AgentRuntime, store: MissionStore | None = None,
+                 api_tokens: dict[str, str] | None = None) -> None:
         if not isinstance(api_token, str) or len(api_token) < 32:
             raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKEN must contain at least 32 characters")
         if not isinstance(runtime, AgentRuntime):
             raise TypeError("runtime must be an AgentRuntime")
-        self._api_token = api_token
+        self._api_tokens = {"local-owner": api_token}
+        if api_tokens is not None:
+            if not isinstance(api_tokens, dict) or not api_tokens:
+                raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKENS_JSON must be a non-empty object")
+            for principal, token in api_tokens.items():
+                if (not isinstance(principal, str) or not principal.strip() or len(principal) > 128
+                        or not isinstance(token, str) or len(token) < 32):
+                    raise DirectorAPIConfigError("Each API principal needs a name and a token of at least 32 characters")
+                self._api_tokens[principal] = token
         self.runtime = runtime
         self.store = store
 
@@ -62,8 +71,13 @@ class DirectorAPI:
             return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
 
         authorization = environ.get("HTTP_AUTHORIZATION", "")
-        expected = "Bearer " + self._api_token
-        if not isinstance(authorization, str) or not hmac.compare_digest(authorization.encode("utf-8"), expected.encode("utf-8")):
+        presented = authorization[7:] if isinstance(authorization, str) and authorization.startswith("Bearer ") else ""
+        owner_id = None
+        if presented:
+            for principal, configured_token in self._api_tokens.items():
+                if hmac.compare_digest(presented.encode("utf-8"), configured_token.encode("utf-8")):
+                    owner_id = principal
+        if owner_id is None:
             return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
 
         content_type = environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower()
@@ -107,10 +121,10 @@ class DirectorAPI:
         if session_id is not None:
             try:
                 history = self.store.conversation_history(
-                    session_id=session_id, limit=MAX_HISTORY_MESSAGES
+                    session_id=session_id, limit=MAX_HISTORY_MESSAGES, owner_id=owner_id
                 )
                 self.store.add_conversation_message(
-                    session_id=session_id, role="user", content=message
+                    session_id=session_id, role="user", content=message, owner_id=owner_id
                 )
             except sqlite3.Error:
                 return self._respond(start_response, "503 Service Unavailable", {
@@ -168,7 +182,7 @@ class DirectorAPI:
         if session_id is not None:
             try:
                 self.store.add_conversation_message(
-                    session_id=session_id, role="assistant", content=invocation.response.text
+                    session_id=session_id, role="assistant", content=invocation.response.text, owner_id=owner_id
                 )
             except (sqlite3.Error, ValueError):
                 return self._respond(start_response, "503 Service Unavailable", {
@@ -188,8 +202,17 @@ class DirectorAPI:
 
 def create_app_from_environment() -> DirectorAPI:
     token = os.environ.get("COMMAND_CENTER_API_TOKEN", "")
+    tokens_json = os.environ.get("COMMAND_CENTER_API_TOKENS_JSON", "")
+    api_tokens = None
+    if tokens_json:
+        try:
+            api_tokens = json.loads(tokens_json)
+        except json.JSONDecodeError as exc:
+            raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKENS_JSON must contain valid JSON") from exc
+    if len(token) < 32 and not api_tokens:
+        raise DirectorAPIConfigError("Configure COMMAND_CENTER_API_TOKEN or COMMAND_CENTER_API_TOKENS_JSON")
     if len(token) < 32:
-        raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKEN must be configured with at least 32 characters")
+        token = next(iter(api_tokens.values()), "")
     try:
         provider = OpenAIResponsesProvider()
     except ValueError as exc:
@@ -198,6 +221,7 @@ def create_app_from_environment() -> DirectorAPI:
         api_token=token,
         runtime=AgentRuntime(ModelGateway(provider)),
         store=MissionStore(os.environ.get("COMMAND_CENTER_DB_PATH", "data/command_center.sqlite3")),
+        api_tokens=api_tokens,
     )
 
 
