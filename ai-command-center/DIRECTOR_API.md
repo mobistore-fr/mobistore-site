@@ -25,7 +25,7 @@ Lancer après installation du paquet:
 
     command-center-director-api
 
-Le serveur WSGI intégré est prévu pour le développement local uniquement. En production, le garder lié à localhost et le placer derrière un serveur WSGI/HTTP de production et un reverse proxy HTTPS maintenu à jour. Ne jamais exposer directement le serveur de développement à Internet.
+Le serveur WSGI intégré est prévu pour le développement local uniquement. L'image Docker installe Gunicorn comme serveur WSGI de production. Le service Compose écoute uniquement sur 127.0.0.1:8090 côté hôte et doit rester derrière un reverse proxy HTTPS maintenu à jour. Configurer aussi une limite de débit au proxy. Ne jamais exposer directement le serveur de développement à Internet.
 
 ## Connexion à une interface ChatGPT
 
@@ -41,3 +41,18 @@ Cette documentation ne crée pas le GPT, ne crée pas de conversation dédiée e
 ## Coûts et sécurité
 
 Chaque appel avec OpenAI activé peut entraîner des coûts API selon le modèle et le compte. L'API renvoie uniquement un brouillon. Les achats, paiements, publications, emails externes, suppressions, changements d'accès et engagements contractuels restent soumis à une approbation explicite par un canal de confiance. Le contenu utilisateur est traité comme donnée non fiable.
+
+
+## Démarrage Docker en production
+
+Après avoir créé un fichier `.env` non versionné sur l'hôte avec `COMMAND_CENTER_API_TOKEN` (au moins 32 caractères), `OPENAI_API_KEY` et `OPENAI_MODEL` :
+
+    docker compose --profile director-api up -d --build command-center-director-api
+
+Le service Gunicorn est publié uniquement sur `127.0.0.1:8090`. Le reverse proxy HTTPS doit transmettre les requêtes vers ce port et appliquer une limitation de débit. L'endpoint de santé est `/health`. Ne pas exposer directement le port Gunicorn sur Internet.
+
+Pour générer un secret sur un hôte Linux :
+
+    openssl rand -hex 32
+
+Ne jamais copier la valeur dans Git ou dans une conversation. Les appels au modèle OpenAI sont facturés séparément selon le compte et le modèle.
