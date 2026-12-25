@@ -54,3 +54,17 @@ def test_processor_rejects_wrong_dependencies(tmp_path):
     inbox = WhatsAppInbox(tmp_path / "inbox.sqlite3")
     with pytest.raises(TypeError):
         WhatsAppMessageProcessor(inbox, object())
+
+
+def test_inbox_requeues_abandoned_processing_after_crash(tmp_path):
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+    inbox = WhatsAppInbox(tmp_path / "recovery.sqlite3")
+    inbox.save_message(message_id="wamid.recovery", sender="33612345678", message_text="Reprendre")
+    claimed = inbox.claim_next()
+    assert claimed["status"] == "running"
+    stale = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    with sqlite3.connect(inbox.path) as db:
+        db.execute("UPDATE whatsapp_inbox SET updated_at = ? WHERE id = ?", (stale, claimed["id"]))
+    assert inbox.requeue_stale(older_than_seconds=900) == 1
+    assert inbox.list_messages(status="pending")[0]["message_id"] == "wamid.recovery"
