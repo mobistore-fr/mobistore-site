@@ -11,6 +11,7 @@ dependencies = []
 
 [project.scripts]
 command-center-status = "command_center.cli:main"
+command-center-worker = "command_center.worker:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
