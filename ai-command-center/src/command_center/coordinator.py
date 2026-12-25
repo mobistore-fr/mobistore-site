@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from .engine import ExecutionResult, MissionEngine
-from .orchestrator import Mission
+from .orchestrator import Mission, MissionResult
 from .storage import MissionStore
 
 
@@ -20,7 +20,12 @@ class MissionCoordinator:
         self.store = store
 
     def run(self, mission: Mission) -> ExecutionResult:
-        result = self.engine.run(mission)
+        try:
+            result = self.engine.run(mission)
+        except Exception as exc:
+            message = f"Mission rejected: {type(exc).__name__}"
+            checked = MissionResult("invalid", mission.agent, mission.action, message)
+            result = ExecutionResult("failed", message, checked)
         self.store.save(
             agent=mission.agent,
             action=mission.action,
