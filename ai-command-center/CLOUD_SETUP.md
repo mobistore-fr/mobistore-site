@@ -21,3 +21,22 @@ Until that secret is configured, the workflow safely reports `SKIPPED` and does 
 - Snapshot artifacts are retained for seven days.
 - GitHub Actions is best-effort scheduled automation, not an always-on server; scheduled start times can be delayed.
 - Do not use this workflow for production-critical order processing.
+
+## Persistent worker with Docker
+
+A Docker image and Compose service are provided for a host that can run
+containers. From this directory:
+
+```bash
+docker compose up -d --build
+docker compose logs -f command-center-worker
+```
+
+The service runs as an unprivileged user, stores SQLite and audit data in a
+named persistent volume, restarts after process or host restarts, and polls
+the local queue every 30 seconds. It still needs an actual server/host with
+Docker; these files do not create hosting or guarantee uptime on their own.
+
+The default image does not connect to an external model provider or Notion.
+Do not place credentials in the Compose file. Supply any future secrets using
+the host's secret-management mechanism.
