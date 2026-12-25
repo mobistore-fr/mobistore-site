@@ -167,3 +167,10 @@ class MissionStore:
                     (status, limit),
                 ).fetchall()
             return [dict(row) for row in rows]
+
+    def count_queue_by_status(self) -> dict[str, int]:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT status, COUNT(*) FROM mission_queue GROUP BY status"
+            ).fetchall()
+            return {str(status): int(count) for status, count in rows}
