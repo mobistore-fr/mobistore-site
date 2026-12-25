@@ -56,3 +56,28 @@ Pour générer un secret sur un hôte Linux :
     openssl rand -hex 32
 
 Ne jamais copier la valeur dans Git ou dans une conversation. Les appels au modèle OpenAI sont facturés séparément selon le compte et le modèle.
+
+
+## Variante sans serveur ni carte bancaire : Cloudflare Workers
+
+Une implémentation JavaScript compatible Cloudflare Workers est disponible dans `cloudflare/worker/`. Elle expose le même contrat HTTP (`GET /health`, `POST /v1/director/message`), appelle directement l'API OpenAI côté serveur et conserve le mode brouillon sans outils ni actions externes.
+
+Configuration initiale dans le tableau de bord Cloudflare, section Workers & Pages > Settings > Variables and Secrets :
+- `COMMAND_CENTER_API_TOKEN` : secret aléatoire de 32 caractères minimum.
+- `OPENAI_API_KEY` : secret API OpenAI.
+- `OPENAI_MODEL` : identifiant du modèle choisi.
+
+Déploiement depuis le dossier `cloudflare/worker` avec Node.js et Wrangler installés :
+
+```bash
+npm test
+npx wrangler deploy
+```
+
+Ne pas créer de fichier `.dev.vars` avec de vraies clés dans le dépôt. Utiliser les secrets du tableau de bord ou `npx wrangler secret put NOM_DU_SECRET` depuis un terminal privé. Le sous-domaine `workers.dev` fournit le point d'entrée HTTPS ; le domaine personnalisé est facultatif.
+
+Cette variante ne migre pas encore les workers Python, la file de missions SQLite ni la boîte de réception WhatsApp. Elle constitue uniquement le pont HTTP du Directeur. Elle ne conserve pas l'historique conversationnel : le client doit transmettre le contexte utile dans chaque requête.
+
+Le plan Workers Free documente actuellement 100 000 requêtes par jour et 10 ms de CPU par invocation. Le temps d'attente réseau vers OpenAI n'est pas compté dans le temps CPU, mais les appels au modèle restent facturés par OpenAI. En cas de dépassement des quotas gratuits, les requêtes peuvent être refusées. Aucune disponibilité 24 h/24 n'est garantie par cette offre.
+
+Sécurité : garder le jeton long et privé, configurer une limite de débit adaptée dans Cloudflare si disponible sur le compte, surveiller les journaux sans y enregistrer les messages privés, et ne jamais activer de route d'action externe sans mécanisme d'approbation séparé.
