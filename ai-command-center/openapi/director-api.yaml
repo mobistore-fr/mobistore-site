@@ -1,0 +1,64 @@
+openapi: 3.1.0
+info:
+  title: Mobistore AI Command Center — Director API
+  version: 1.0.0
+  description: Authenticated bridge to the Director agent. Responses are drafts; this API cannot execute external actions.
+servers:
+  - url: https://YOUR_PUBLIC_DOMAIN
+    description: Replace with the deployed HTTPS host before configuring a GPT Action.
+paths:
+  /v1/director/message:
+    post:
+      operationId: sendMessageToDirector
+      summary: Send a message to the Director IA
+      description: Returns a French response draft. No tools, purchases, messages, or external actions are executed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 12000
+      responses:
+        '200':
+          description: Director response draft
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, agent, response, provider, model, execution]
+                properties:
+                  request_id:
+                    type: string
+                  agent:
+                    type: string
+                    const: director
+                  response:
+                    type: string
+                  provider:
+                    type: string
+                  model:
+                    type: string
+                  execution:
+                    type: string
+                    const: draft_only_no_external_actions
+        '400':
+          description: Invalid request
+        '401':
+          description: Missing or invalid bearer token
+        '502':
+          description: Director model provider unavailable
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
