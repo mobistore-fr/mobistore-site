@@ -40,3 +40,11 @@ Docker; these files do not create hosting or guarantee uptime on their own.
 The default image does not connect to an external model provider or Notion.
 Do not place credentials in the Compose file. Supply any future secrets using
 the host's secret-management mechanism.
+
+## Optional model provider credentials
+
+The OpenAI adapter reads `OPENAI_API_KEY` and `OPENAI_MODEL` from the worker
+environment. For Docker Compose, export both variables on the host before
+starting the service. Never commit a populated `.env` file or paste API keys
+into chat. Model API usage may incur separate charges; the worker's default
+queue handler does not call the model automatically.
