@@ -14,6 +14,7 @@ from wsgiref.simple_server import make_server
 from .agent_runtime import AgentRuntime
 from .model_gateway import ModelGateway
 from .openai_provider import OpenAIResponsesProvider
+from .storage import MissionStore
 
 MAX_BODY_BYTES = 32_000
 MAX_MESSAGE_CHARS = 12_000
@@ -26,13 +27,14 @@ class DirectorAPIConfigError(ValueError):
 class DirectorAPI:
     """Bearer-authenticated endpoint that returns a Director response draft."""
 
-    def __init__(self, *, api_token: str, runtime: AgentRuntime) -> None:
+    def __init__(self, *, api_token: str, runtime: AgentRuntime, store: MissionStore | None = None) -> None:
         if not isinstance(api_token, str) or len(api_token) < 32:
             raise DirectorAPIConfigError("COMMAND_CENTER_API_TOKEN must contain at least 32 characters")
         if not isinstance(runtime, AgentRuntime):
             raise TypeError("runtime must be an AgentRuntime")
         self._api_token = api_token
         self.runtime = runtime
+        self.store = store
 
     @staticmethod
     def _respond(start_response: Any, status: str, payload: dict[str, Any]) -> list[bytes]:
@@ -80,7 +82,7 @@ class DirectorAPI:
             payload = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             return self._respond(start_response, "400 Bad Request", {"error": "invalid_json"})
-        if not isinstance(payload, dict) or set(payload) - {"message"}:
+        if not isinstance(payload, dict) or set(payload) - {"message", "session_id"}:
             return self._respond(start_response, "400 Bad Request", {"error": "invalid_payload"})
         message = payload.get("message")
         if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE_CHARS:
@@ -124,7 +126,7 @@ def create_app_from_environment() -> DirectorAPI:
         provider = OpenAIResponsesProvider()
     except ValueError as exc:
         raise DirectorAPIConfigError("OPENAI_API_KEY and OPENAI_MODEL must be configured to enable the live Director API") from exc
-    return DirectorAPI(api_token=token, runtime=AgentRuntime(ModelGateway(provider)))
+    return DirectorAPI(\n        api_token=token, runtime=AgentRuntime(ModelGateway(provider)),\n        store=MissionStore(os.environ.get("COMMAND_CENTER_DB_PATH", "data/command_center.sqlite3")),\n    )
 
 
 def main() -> int:
