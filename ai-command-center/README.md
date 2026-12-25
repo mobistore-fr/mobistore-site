@@ -224,3 +224,8 @@ print(result)
 ```
 
 Cet exemple déclenche un appel réel au fournisseur OpenAI si les variables d'environnement sont présentes et peut entraîner des coûts API. Les tests utilisent un fournisseur simulé. Le processeur ne répond pas automatiquement sur WhatsApp.
+
+
+## API sécurisée du Directeur IA
+
+Le module `director_api.py` expose un endpoint Bearer-authentifié `POST /v1/director/message`. Il transmet le texte au rôle Directeur via le runtime et renvoie un brouillon, sans outil ni action externe. Le service exige `COMMAND_CENTER_API_TOKEN`, `OPENAI_API_KEY` et `OPENAI_MODEL` pour démarrer. Le serveur intégré est réservé au développement local : la production doit utiliser un serveur adapté derrière HTTPS. Le schéma OpenAPI préparatoire pour une GPT Action se trouve dans `openapi/director-api.yaml`. Voir `DIRECTOR_API.md` pour les limites, la configuration et les étapes de raccordement.
