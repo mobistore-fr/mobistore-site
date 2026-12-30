@@ -7,7 +7,9 @@ from command_center.approvals import ApprovalService
 
 
 TOKEN = "approval-api-token-with-at-least-32-characters"
+AGENT_TOKEN = "approval-agent-token-with-at-least-32-characters"
 PRINCIPAL = "human-supervisor"
+AGENT_PRINCIPAL = "agent-operator"
 
 
 def make_app(tmp_path):
@@ -16,12 +18,15 @@ def make_app(tmp_path):
     )
     api = ApprovalAPI(
         service=service,
-        token_digests={PRINCIPAL: hashlib.sha256(TOKEN.encode()).hexdigest()},
+        token_digests={
+            PRINCIPAL: hashlib.sha256(TOKEN.encode()).hexdigest(),
+            AGENT_PRINCIPAL: hashlib.sha256(AGENT_TOKEN.encode()).hexdigest(),
+        },
     )
     return api, service
 
 
-def call(app, *, path="/v1/approvals", method="POST", token=TOKEN, payload=None):
+def call(app, *, path="/v1/approvals", method="POST", token=AGENT_TOKEN, payload=None):
     raw = b"" if payload is None else json.dumps(payload).encode()
     environ = {
         "PATH_INFO": path,
@@ -62,6 +67,7 @@ def test_api_derives_approver_identity_from_bearer_not_request_body(tmp_path):
     decision = call(
         api,
         path=f"/v1/approvals/{request_id}/decision",
+        token=TOKEN,
         payload={"decision": "approved", "approver_id": "attacker"},
     )
     assert decision["status"] == "400 Bad Request"
@@ -69,6 +75,7 @@ def test_api_derives_approver_identity_from_bearer_not_request_body(tmp_path):
     decision = call(
         api,
         path=f"/v1/approvals/{request_id}/decision",
+        token=TOKEN,
         payload={"decision": "approved"},
     )
     assert decision["status"] == "200 OK"
@@ -90,10 +97,10 @@ def test_api_pending_and_event_history(tmp_path):
         "agent": "finance", "action": "make_purchase", "objective": "Purchase"
     })
     request_id = created["payload"]["request"]["request_id"]
-    pending = call(api, path="/v1/approvals/pending", method="GET", payload=None)
+    pending = call(api, path="/v1/approvals/pending", method="GET", token=TOKEN)
     assert pending["status"] == "200 OK"
     assert len(pending["payload"]["requests"]) == 1
-    detail = call(api, path=f"/v1/approvals/{request_id}", method="GET", payload=None)
+    detail = call(api, path=f"/v1/approvals/{request_id}", method="GET", token=TOKEN)
     assert detail["status"] == "200 OK"
     assert [event["event_type"] for event in detail["payload"]["events"]] == ["requested"]
 
