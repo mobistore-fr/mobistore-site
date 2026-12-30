@@ -46,3 +46,10 @@ Ces mesures sont des exigences de déploiement, pas des protections toutes déj�
 Le contrôle des missions combine désormais deux vérifications : le niveau de risque de l'action et une liste blanche explicite des couples rôle/action. Une action inconnue ou non attribuée à un rôle reste refusée, même si un appelant transmet le booléen d'approbation. Pour une action sensible attribuée à un rôle, l'approbation explicite reste obligatoire. La validation d'une mission ne signifie jamais que l'action externe a été exécutée.
 
 La liste des capacités est maintenue dans `src/command_center/policy.py`. Toute nouvelle capacité doit être ajoutée explicitement, avec des tests négatifs et positifs. Les rôles ne doivent pas recevoir de droits simplement parce qu'un nouveau handler est ajouté.
+
+
+## Circuit d'approbation humaine — première version
+
+Le module `ApprovalService` enregistre les demandes sensibles dans SQLite avec un identifiant UUID, le demandeur, l'agent, l'action, l'objectif, l'expiration et la décision. Les demandes expirent par défaut après 15 minutes (TTL configurable entre 30 secondes et 24 heures). Une décision est atomique : une demande déjà décidée ne peut pas être rejouée. Le demandeur ne peut pas approuver sa propre demande.
+
+**Limite de sécurité volontaire :** une approbation enregistrée ne déclenche aucune mission. `execution_permitted()` retourne toujours `False` dans cette première version. Il n'existe pas encore d'interface de validation, d'identité humaine authentifiée, ni de route HTTP d'approbation. Avant de connecter un canal réel, l'identité de l'approbateur devra être injectée depuis une authentification fiable côté serveur, jamais depuis un champ libre envoyé par le client.
