@@ -15,3 +15,19 @@ def test_reviewed_internal_action_is_low_risk():
 def test_unknown_action_is_sensitive_by_default():
     assert classify_action("send_money_to_unknown") is RiskLevel.SENSITIVE
     assert not is_authorized("send_money_to_unknown")
+
+
+def test_agent_action_permissions_are_explicit():
+    from command_center.policy import is_agent_authorized
+
+    assert is_agent_authorized("research", "notion_read_sync")
+    assert is_agent_authorized("director", "prepare_report")
+    assert not is_agent_authorized("finance", "notion_read_sync")
+    assert not is_agent_authorized("unknown-agent", "prepare_report")
+
+
+def test_approval_does_not_grant_an_agent_an_unassigned_capability():
+    from command_center.policy import is_agent_authorized
+
+    assert not is_agent_authorized("finance", "publish_listing", approved=True)
+    assert not is_agent_authorized("commercial", "send_external_email", approved=True)
