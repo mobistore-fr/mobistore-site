@@ -53,3 +53,10 @@ La liste des capacités est maintenue dans `src/command_center/policy.py`. Toute
 Le module `ApprovalService` enregistre les demandes sensibles dans SQLite avec un identifiant UUID, le demandeur, l'agent, l'action, l'objectif, l'expiration et la décision. Les demandes expirent par défaut après 15 minutes (TTL configurable entre 30 secondes et 24 heures). Une décision est atomique : une demande déjà décidée ne peut pas être rejouée. Le demandeur ne peut pas approuver sa propre demande.
 
 **Limite de sécurité volontaire :** une approbation enregistrée ne déclenche aucune mission. `execution_permitted()` retourne toujours `False` dans cette première version. Il n'existe pas encore d'interface de validation, d'identité humaine authentifiée, ni de route HTTP d'approbation. Avant de connecter un canal réel, l'identité de l'approbateur devra être injectée depuis une authentification fiable côté serveur, jamais depuis un champ libre envoyé par le client.
+
+
+### Identités d'approbateurs de confiance
+
+Le service d'approbation exige maintenant une liste blanche non vide d'identités d'approbateurs configurées côté serveur lors de son initialisation. Une identité absente de cette liste ne peut pas enregistrer de décision. Le contrôle de séparation des tâches reste actif : le demandeur ne peut pas approuver sa propre demande.
+
+Cette liste blanche n'est pas, à elle seule, une authentification. Le futur point d'entrée HTTP doit dériver l'identité de l'approbateur du bearer token déjà vérifié par l'API, puis transmettre ce principal au service. Ne jamais accepter `approver_id` depuis le corps JSON comme preuve d'identité. Tant que ce branchement serveur n'est pas implémenté et testé, le service reste une brique interne et l'approbation ne peut autoriser aucune exécution.
