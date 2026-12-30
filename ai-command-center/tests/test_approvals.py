@@ -137,3 +137,24 @@ def test_untrusted_identity_cannot_decide_approval(tmp_path):
 def test_approval_service_requires_nonempty_trusted_approver_allowlist(tmp_path):
     with pytest.raises(ValueError, match="approver_ids"):
         ApprovalService(tmp_path / "approvals.sqlite3", approver_ids=set())
+
+
+def test_approval_decisions_have_append_only_event_history(tmp_path):
+    service = ApprovalService(
+        tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"}
+    )
+    request = service.request(
+        Mission("finance", "make_purchase", "Purchase supplies"),
+        requester_id="agent-finance",
+    )
+    service.decide(
+        request["request_id"],
+        approver_id="human-supervisor",
+        decision="approved",
+        note="Checked budget",
+    )
+
+    events = service.events(request["request_id"])
+    assert [event["event_type"] for event in events] == ["requested", "approved"]
+    assert [event["actor_id"] for event in events] == ["agent-finance", "human-supervisor"]
+    assert events[1]["note"] == "Checked budget"
