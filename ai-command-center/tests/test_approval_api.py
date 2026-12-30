@@ -116,3 +116,26 @@ def test_api_rejects_unknown_payload_fields_and_unsupported_actions(tmp_path):
         "agent": "finance", "action": "publish_listing", "objective": "Publish"
     })
     assert denied["status"] == "400 Bad Request"
+
+
+def test_environment_factory_requires_approvers_and_token_mapping(tmp_path, monkeypatch):
+    from command_center.approval_api import create_app_from_environment
+    monkeypatch.setenv("COMMAND_CENTER_API_TOKENS_JSON", json.dumps({
+        PRINCIPAL: hashlib.sha256(TOKEN.encode()).hexdigest()
+    }))
+    monkeypatch.setenv("COMMAND_CENTER_APPROVER_IDS_JSON", json.dumps([PRINCIPAL]))
+    monkeypatch.setenv("COMMAND_CENTER_DB_PATH", str(tmp_path / "factory.sqlite3"))
+    app = create_app_from_environment()
+    assert call(app, path="/health", method="GET", token=TOKEN)["status"] == "200 OK"
+
+
+def test_environment_factory_rejects_approver_without_token(tmp_path, monkeypatch):
+    import pytest
+    from command_center.approval_api import create_app_from_environment
+    monkeypatch.setenv("COMMAND_CENTER_API_TOKENS_JSON", json.dumps({
+        "agent-operator": hashlib.sha256(AGENT_TOKEN.encode()).hexdigest()
+    }))
+    monkeypatch.setenv("COMMAND_CENTER_APPROVER_IDS_JSON", json.dumps([PRINCIPAL]))
+    monkeypatch.setenv("COMMAND_CENTER_DB_PATH", str(tmp_path / "factory-invalid.sqlite3"))
+    with pytest.raises(ValueError, match="trusted approver"):
+        create_app_from_environment()
