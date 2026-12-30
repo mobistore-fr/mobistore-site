@@ -1,4 +1,4 @@
-"""Default-deny permission policy for actions proposed by agents."""
+"""Default-deny action and agent permission policy."""
 from enum import StrEnum
 
 
@@ -19,6 +19,18 @@ SENSITIVE_ACTIONS = frozenset({
     "accept_contract",
 })
 
+# Role-level allowlist: low-risk classification alone is not sufficient.
+# Every new agent/action pair must be explicitly reviewed here.
+AGENT_ACTIONS = {
+    "director": frozenset({"prepare_report", "notion_read_sync"}),
+    "business": frozenset({"prepare_report"}),
+    "commercial": frozenset({"prepare_report"}),
+    "technical": frozenset({"prepare_report"}),
+    "finance": frozenset({"prepare_report"}),
+    "research": frozenset({"prepare_report", "notion_read_sync"}),
+    "quality": frozenset({"prepare_report", "notion_read_sync"}),
+}
+
 
 def classify_action(action: str) -> RiskLevel:
     return RiskLevel.LOW if action in SAFE_ACTIONS else RiskLevel.SENSITIVE
@@ -26,3 +38,12 @@ def classify_action(action: str) -> RiskLevel:
 
 def is_authorized(action: str, *, approved: bool = False) -> bool:
     return classify_action(action) is RiskLevel.LOW or approved
+
+
+def is_agent_authorized(agent: str, action: str, *, approved: bool = False) -> bool:
+    """Require both role permission and action-level approval."""
+    if not isinstance(agent, str) or not isinstance(action, str):
+        return False
+    if action not in AGENT_ACTIONS.get(agent, frozenset()):
+        return False
+    return is_authorized(action, approved=approved)
