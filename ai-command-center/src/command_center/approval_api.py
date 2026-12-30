@@ -81,15 +81,15 @@ class ApprovalAPI:
         return value
 
     def __call__(self, environ: dict[str, Any], start_response: Any) -> list[bytes]:
-        principal = self._principal(environ)
-        if principal is None:
-            return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
         path = environ.get("PATH_INFO", "")
         method = environ.get("REQUEST_METHOD", "")
         if path == "/health":
             if method != "GET":
                 return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
             return self._respond(start_response, "200 OK", {"status": "ok"})
+        principal = self._principal(environ)
+        if principal is None:
+            return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
         if path == "/v1/approvals/pending":
             if method != "GET":
                 return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
