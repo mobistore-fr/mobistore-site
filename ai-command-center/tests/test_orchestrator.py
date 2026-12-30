@@ -52,3 +52,19 @@ def test_non_string_mission_fields_are_rejected(field_name, invalid_value):
     values[field_name] = invalid_value
     with pytest.raises(TypeError, match=f"Mission {field_name} must be a string"):
         validate_mission(Mission(**values))
+
+
+def test_agent_cannot_use_another_role_internal_action():
+    result = validate_mission(
+        Mission("finance", "notion_read_sync", "Synchronize workspace data")
+    )
+    assert result.status == "approval_required"
+    assert "nothing was executed" in result.message
+
+
+def test_sensitive_approval_does_not_override_role_allowlist():
+    result = validate_mission(
+        Mission("finance", "publish_listing", "Publish a product listing"),
+        approved=True,
+    )
+    assert result.status == "approval_required"
