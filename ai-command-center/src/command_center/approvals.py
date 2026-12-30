@@ -50,6 +50,20 @@ class ApprovalService:
                 )
             """)
             db.execute("CREATE INDEX IF NOT EXISTS idx_approval_events_request ON approval_events(request_id, id)")
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS approval_events_no_update
+                BEFORE UPDATE ON approval_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'approval events are append-only');
+                END
+            """)
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS approval_events_no_delete
+                BEFORE DELETE ON approval_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'approval events are append-only');
+                END
+            """)
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
