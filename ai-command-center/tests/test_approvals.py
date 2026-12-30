@@ -5,7 +5,7 @@ from command_center.orchestrator import Mission
 
 
 def test_sensitive_mission_creates_pending_approval_without_execution(tmp_path):
-    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    service = ApprovalService(tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"})
     request = service.request(
         Mission("finance", "make_purchase", "Purchase approved supplies"),
         requester_id="agent-finance",
@@ -18,7 +18,7 @@ def test_sensitive_mission_creates_pending_approval_without_execution(tmp_path):
 
 
 def test_approval_requires_different_human_and_records_decision(tmp_path):
-    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    service = ApprovalService(tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"})
     request = service.request(
         Mission("commercial", "publish_listing", "Publish listing"),
         requester_id="agent-commercial",
@@ -42,7 +42,7 @@ def test_approval_requires_different_human_and_records_decision(tmp_path):
 
 
 def test_rejected_request_cannot_be_approved_again(tmp_path):
-    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    service = ApprovalService(tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"})
     request = service.request(
         Mission("finance", "accept_contract", "Review contract"),
         requester_id="agent-finance",
@@ -60,7 +60,7 @@ def test_expired_request_is_not_approved(tmp_path):
     import sqlite3
     from datetime import datetime, timedelta, timezone
 
-    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    service = ApprovalService(tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"})
     request = service.request(
         Mission("finance", "make_purchase", "Purchase"),
         requester_id="agent-finance",
@@ -80,7 +80,7 @@ def test_expired_request_is_not_approved(tmp_path):
 
 
 def test_unassigned_role_cannot_create_approval_request(tmp_path):
-    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    service = ApprovalService(tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"})
     with pytest.raises(ValueError, match="not assigned"):
         service.request(
             Mission("finance", "publish_listing", "Publish"),
@@ -89,7 +89,7 @@ def test_unassigned_role_cannot_create_approval_request(tmp_path):
 
 
 def test_request_ttl_and_pending_limit_are_bounded(tmp_path):
-    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    service = ApprovalService(tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"})
     mission = Mission("finance", "make_purchase", "Purchase")
     with pytest.raises(ValueError, match="ttl_seconds"):
         service.request(mission, requester_id="agent-finance", ttl_seconds=1)
@@ -99,7 +99,7 @@ def test_request_ttl_and_pending_limit_are_bounded(tmp_path):
 
 @pytest.mark.parametrize("objective", ["", " "])
 def test_approval_request_rejects_empty_objective(tmp_path, objective):
-    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    service = ApprovalService(tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"})
     with pytest.raises(ValueError, match="objective"):
         service.request(
             Mission("finance", "make_purchase", objective),
@@ -108,7 +108,7 @@ def test_approval_request_rejects_empty_objective(tmp_path, objective):
 
 
 def test_approval_decision_rejects_non_string_decision(tmp_path):
-    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    service = ApprovalService(tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"})
     request = service.request(
         Mission("finance", "make_purchase", "Purchase"),
         requester_id="agent-finance",
@@ -117,3 +117,23 @@ def test_approval_decision_rejects_non_string_decision(tmp_path):
         service.decide(
             request["request_id"], approver_id="human-supervisor", decision=[]
         )
+
+
+def test_untrusted_identity_cannot_decide_approval(tmp_path):
+    service = ApprovalService(
+        tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"}
+    )
+    request = service.request(
+        Mission("finance", "make_purchase", "Purchase"),
+        requester_id="agent-finance",
+    )
+    with pytest.raises(PermissionError, match="not authorized"):
+        service.decide(
+            request["request_id"], approver_id="untrusted-client", decision="approved"
+        )
+    assert service.get(request["request_id"])["status"] == "pending"
+
+
+def test_approval_service_requires_nonempty_trusted_approver_allowlist(tmp_path):
+    with pytest.raises(ValueError, match="approver_ids"):
+        ApprovalService(tmp_path / "approvals.sqlite3", approver_ids=set())
