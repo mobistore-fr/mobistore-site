@@ -1,6 +1,7 @@
 """Mobistore AI Command Center public interfaces."""
 
 from .agent_runtime import AgentInvocation, AgentRuntime
+from .approvals import ApprovalService
 from .coordinator import MissionCoordinator
 from .dashboard import CommandCenterSnapshot, build_snapshot
 from .engine import ExecutionResult, MissionEngine
@@ -13,6 +14,7 @@ from .storage import MissionStore
 __all__ = [
     "AgentInvocation",
     "AgentRuntime",
+    "ApprovalService",
     "CommandCenterSnapshot",
     "ExecutionResult",
     "Mission",
