@@ -154,9 +154,18 @@ class ApprovalService:
             raise ValueError("limit must be an integer between 1 and 100")
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            expired = db.execute(
+                "SELECT request_id FROM approval_requests WHERE status = 'pending' AND expires_at <= ?",
+                (now,),
+            ).fetchall()
             db.execute(
                 "UPDATE approval_requests SET status = 'expired', decided_at = ? WHERE status = 'pending' AND expires_at <= ?",
                 (now, now),
+            )
+            db.executemany(
+                "INSERT INTO approval_events(request_id, event_type, actor_id, occurred_at) VALUES (?, 'expired', 'system', ?)",
+                [(row[0], now) for row in expired],
             )
             db.row_factory = sqlite3.Row
             rows = db.execute(
