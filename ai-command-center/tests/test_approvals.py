@@ -158,3 +158,26 @@ def test_approval_decisions_have_append_only_event_history(tmp_path):
     assert [event["event_type"] for event in events] == ["requested", "approved"]
     assert [event["actor_id"] for event in events] == ["agent-finance", "human-supervisor"]
     assert events[1]["note"] == "Checked budget"
+
+
+def test_approval_audit_events_cannot_be_updated_or_deleted(tmp_path):
+    import sqlite3
+
+    service = ApprovalService(
+        tmp_path / "approvals.sqlite3", approver_ids={"human-supervisor"}
+    )
+    request = service.request(
+        Mission("finance", "make_purchase", "Purchase supplies"),
+        requester_id="agent-finance",
+    )
+    with sqlite3.connect(service.path) as db:
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            db.execute(
+                "UPDATE approval_events SET note = 'tampered' WHERE request_id = ?",
+                (request["request_id"],),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            db.execute(
+                "DELETE FROM approval_events WHERE request_id = ?",
+                (request["request_id"],),
+            )
