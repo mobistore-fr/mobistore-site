@@ -139,3 +139,28 @@ def test_environment_factory_rejects_approver_without_token(tmp_path, monkeypatc
     monkeypatch.setenv("COMMAND_CENTER_DB_PATH", str(tmp_path / "factory-invalid.sqlite3"))
     with pytest.raises(ValueError, match="trusted approver"):
         create_app_from_environment()
+
+
+def test_non_approver_cannot_list_global_pending_queue(tmp_path):
+    api, _ = make_app(tmp_path)
+    result = call(api, path="/v1/approvals/pending", method="GET")
+    assert result["status"] == "403 Forbidden"
+
+
+def test_request_visibility_is_limited_to_requester_or_approver(tmp_path):
+    api, _ = make_app(tmp_path)
+    created = call(api, payload={
+        "agent": "finance", "action": "make_purchase", "objective": "Private purchase"
+    })
+    request_id = created["payload"]["request"]["request_id"]
+    other_token = "another-agent-token-with-at-least-32-characters"
+    other_principal = "other-agent"
+    api.token_digests[other_principal] = hashlib.sha256(other_token.encode()).hexdigest()
+    hidden = call(
+        api, path=f"/v1/approvals/{request_id}", method="GET", token=other_token
+    )
+    assert hidden["status"] == "404 Not Found"
+    visible = call(
+        api, path=f"/v1/approvals/{request_id}", method="GET", token=TOKEN
+    )
+    assert visible["status"] == "200 OK"
