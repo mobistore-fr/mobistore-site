@@ -1,0 +1,137 @@
+"""Human approval workflow for sensitive mission proposals."""
+from __future__ import annotations
+
+import sqlite3
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from .orchestrator import Mission
+from .policy import is_agent_authorized
+
+
+class ApprovalService:
+    """Persist approval decisions without executing approved missions."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        self.path = str(database_path)
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS approval_requests (
+                    request_id TEXT PRIMARY KEY,
+                    requester_id TEXT NOT NULL,
+                    approver_id TEXT,
+                    agent TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    objective TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected','expired')),
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    decided_at TEXT,
+                    decision_note TEXT NOT NULL DEFAULT ''
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_approval_status_expiry ON approval_requests(status, expires_at)")
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=10)
+        db.execute("PRAGMA busy_timeout = 10000")
+        return db
+
+    @staticmethod
+    def _identity(value: str, field: str) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value) > 128:
+            raise ValueError(f"{field} must be a non-empty string of at most 128 characters")
+        return value
+
+    def request(self, mission: Mission, *, requester_id: str, ttl_seconds: int = 900) -> dict[str, Any]:
+        """Create a time-limited approval request; no handler is called."""
+        if not isinstance(mission, Mission):
+            raise TypeError("mission must be a Mission instance")
+        self._identity(requester_id, "requester_id")
+        if not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool) or not 30 <= ttl_seconds <= 86400:
+            raise ValueError("ttl_seconds must be between 30 and 86400")
+        if not is_agent_authorized(mission.agent, mission.action):
+            raise ValueError("mission is not assigned to this agent role")
+        now = datetime.now(timezone.utc)
+        request_id = str(uuid.uuid4())
+        created_at = now.isoformat()
+        expires_at = (now + timedelta(seconds=ttl_seconds)).isoformat()
+        with self._connect() as db:
+            db.execute(
+                """INSERT INTO approval_requests
+                   (request_id, requester_id, agent, action, objective, status, created_at, expires_at)
+                   VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (request_id, requester_id, mission.agent, mission.action, mission.objective, created_at, expires_at),
+            )
+        return self.get(request_id)
+
+    def decide(self, request_id: str, *, approver_id: str, decision: str, note: str = "") -> dict[str, Any] | None:
+        """Record one human decision, enforcing expiry and separation of duties."""
+        self._identity(approver_id, "approver_id")
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 36:
+            raise ValueError("request_id must be a non-empty UUID")
+        try:
+            uuid.UUID(request_id)
+        except ValueError as exc:
+            raise ValueError("request_id must be a valid UUID") from exc
+        if decision not in {"approved", "rejected"}:
+            raise ValueError("decision must be approved or rejected")
+        if not isinstance(note, str) or len(note) > 1000:
+            raise ValueError("note must be a string of at most 1000 characters")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT requester_id, status, expires_at FROM approval_requests WHERE request_id = ?",
+                (request_id,),
+            ).fetchone()
+            if row is None or row[1] != "pending":
+                return None
+            if row[0] == approver_id:
+                raise ValueError("requester cannot approve their own request")
+            if row[2] <= now:
+                db.execute(
+                    "UPDATE approval_requests SET status = 'expired', decided_at = ? WHERE request_id = ? AND status = 'pending'",
+                    (now, request_id),
+                )
+            else:
+                db.execute(
+                    """UPDATE approval_requests SET status = ?, approver_id = ?, decided_at = ?, decision_note = ?
+                       WHERE request_id = ? AND status = 'pending'""",
+                    (decision, approver_id, now, note, request_id),
+                )
+            db.row_factory = sqlite3.Row
+            result = db.execute("SELECT * FROM approval_requests WHERE request_id = ?", (request_id,)).fetchone()
+            return dict(result)
+
+    def get(self, request_id: str) -> dict[str, Any] | None:
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 36:
+            raise ValueError("request_id must be a non-empty UUID")
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            row = db.execute("SELECT * FROM approval_requests WHERE request_id = ?", (request_id,)).fetchone()
+            return dict(row) if row is not None else None
+
+    def pending(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute(
+                "UPDATE approval_requests SET status = 'expired', decided_at = ? WHERE status = 'pending' AND expires_at <= ?",
+                (now, now),
+            )
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                "SELECT * FROM approval_requests WHERE status = 'pending' ORDER BY created_at LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def execution_permitted(self, request_id: str) -> bool:
+        """Approval records do not authorize execution in this phase."""
+        self.get(request_id)
+        return False
