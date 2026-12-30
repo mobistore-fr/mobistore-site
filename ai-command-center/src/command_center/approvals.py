@@ -141,6 +141,12 @@ class ApprovalService:
             result = db.execute("SELECT * FROM approval_requests WHERE request_id = ?", (request_id,)).fetchone()
             return dict(result)
 
+    def is_approver(self, principal_id: str) -> bool:
+        return isinstance(principal_id, str) and principal_id in self._approver_ids
+
+    def can_view(self, request: dict[str, Any], principal_id: str) -> bool:
+        return request.get("requester_id") == principal_id or self.is_approver(principal_id)
+
     def get(self, request_id: str) -> dict[str, Any] | None:
         if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 36:
             raise ValueError("request_id must be a non-empty UUID")
