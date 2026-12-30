@@ -22,11 +22,11 @@ SENSITIVE_ACTIONS = frozenset({
 # Role-level allowlist: low-risk classification alone is not sufficient.
 # Every new agent/action pair must be explicitly reviewed here.
 AGENT_ACTIONS = {
-    "director": frozenset({"prepare_report", "notion_read_sync"}),
+    "director": frozenset({"prepare_report", "notion_read_sync", "send_external_email", "make_purchase", "publish_listing", "delete_data", "change_account_access", "accept_contract"}),
     "business": frozenset({"prepare_report"}),
-    "commercial": frozenset({"prepare_report"}),
-    "technical": frozenset({"prepare_report"}),
-    "finance": frozenset({"prepare_report"}),
+    "commercial": frozenset({"prepare_report", "send_external_email", "make_purchase", "publish_listing"}),
+    "technical": frozenset({"prepare_report", "delete_data"}),
+    "finance": frozenset({"prepare_report", "make_purchase", "accept_contract"}),
     "research": frozenset({"prepare_report", "notion_read_sync"}),
     "quality": frozenset({"prepare_report", "notion_read_sync"}),
 }
