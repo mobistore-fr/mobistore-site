@@ -93,6 +93,8 @@ class ApprovalAPI:
         if path == "/v1/approvals/pending":
             if method != "GET":
                 return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
+            if not self.service.is_approver(principal):
+                return self._respond(start_response, "403 Forbidden", {"error": "approver_not_authorized"})
             try:
                 return self._respond(start_response, "200 OK", {"requests": self.service.pending()})
             except sqlite3.Error:
@@ -160,6 +162,8 @@ class ApprovalAPI:
             except sqlite3.Error:
                 return self._respond(start_response, "503 Service Unavailable", {"error": "approval_storage_unavailable"})
             if request is None:
+                return self._respond(start_response, "404 Not Found", {"error": "request_not_found"})
+            if not self.service.can_view(request, principal):
                 return self._respond(start_response, "404 Not Found", {"error": "request_not_found"})
             return self._respond(start_response, "200 OK", {"request": request, "events": events, "execution": "not_executed"})
         return self._respond(start_response, "404 Not Found", {"error": "not_found"})
