@@ -272,3 +272,33 @@ Le port hôte `127.0.0.1:8090` doit rester privé et être desservi par un rever
 Une version légère de l'API du Directeur est disponible dans `cloudflare/worker/`. Elle permet d'exposer le point d'entrée HTTPS sans serveur à maintenir. Lire `DIRECTOR_API.md` et `CLOUD_SETUP.md` avant déploiement.
 
 Cette version ne remplace pas encore les workers Python permanents, SQLite ni WhatsApp. Le plan Cloudflare gratuit a des quotas ; les appels au modèle OpenAI peuvent entraîner des coûts distincts. Aucun déploiement ni secret n'est configuré automatiquement.
+
+
+## API d'approbation humaine
+
+Le module `approval_api.py` expose une API WSGI distincte, protégée par les mêmes jetons Bearer à forte entropie que les autres services. Les identifiants des approbateurs sont dérivés du principal authentifié côté serveur ; le client ne peut pas déclarer l'identité de la personne qui approuve.
+
+Routes disponibles :
+
+- `POST /v1/approvals` : créer une demande pour un couple agent/action autorisé.
+- `GET /v1/approvals/pending` : consulter les demandes en attente.
+- `GET /v1/approvals/{request_id}` : consulter une demande et ses événements d'audit.
+- `POST /v1/approvals/{request_id}/decision` : approuver ou refuser une demande.
+
+La fabrique `create_app_from_environment()` exige `COMMAND_CENTER_API_TOKENS_JSON` (principaux vers empreintes SHA-256) et `COMMAND_CENTER_APPROVER_IDS_JSON` (liste explicite des principaux autorisés à approuver). Chaque approbateur doit posséder un jeton configuré. Le stockage utilise `COMMAND_CENTER_DB_PATH`, partagé avec le centre de commande.
+
+Exemple de configuration fictive :
+
+```bash
+COMMAND_CENTER_API_TOKENS_JSON='{"agent-operator":"<sha256-64-hex>","human-supervisor":"<sha256-64-hex>"}'
+COMMAND_CENTER_APPROVER_IDS_JSON='["human-supervisor"]'
+COMMAND_CENTER_DB_PATH=data/command_center.sqlite3
+```
+
+Démarrage de développement/serveur WSGI, derrière un proxy HTTPS et une limitation de débit :
+
+```bash
+gunicorn --bind 127.0.0.1:8091 'command_center.approval_api:create_app_from_environment()'
+```
+
+**Important :** cette API enregistre et expose les décisions, mais ne déclenche jamais une mission. Les réponses indiquent `execution: not_executed`. L'approbation ne constitue pas encore une autorisation d'exécution. Ne pas exposer le service publiquement avant d'avoir configuré TLS, rate limiting, secrets serveur, contrôle des journaux et sauvegardes SQLite.
