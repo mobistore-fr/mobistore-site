@@ -39,6 +39,17 @@ class ApprovalService:
                 )
             """)
             db.execute("CREATE INDEX IF NOT EXISTS idx_approval_status_expiry ON approval_requests(status, expires_at)")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS approval_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    request_id TEXT NOT NULL,
+                    event_type TEXT NOT NULL CHECK(event_type IN ('requested','approved','rejected','expired')),
+                    actor_id TEXT NOT NULL,
+                    occurred_at TEXT NOT NULL,
+                    note TEXT NOT NULL DEFAULT ''
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_approval_events_request ON approval_events(request_id, id)")
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
@@ -75,6 +86,10 @@ class ApprovalService:
                    VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)""",
                 (request_id, requester_id, mission.agent, mission.action, mission.objective, created_at, expires_at),
             )
+            db.execute(
+                "INSERT INTO approval_events(request_id, event_type, actor_id, occurred_at) VALUES (?, 'requested', ?, ?)",
+                (request_id, requester_id, created_at),
+            )
         return self.get(request_id)
 
     def decide(self, request_id: str, *, approver_id: str, decision: str, note: str = "") -> dict[str, Any] | None:
@@ -108,11 +123,19 @@ class ApprovalService:
                     "UPDATE approval_requests SET status = 'expired', decided_at = ? WHERE request_id = ? AND status = 'pending'",
                     (now, request_id),
                 )
+                db.execute(
+                    "INSERT INTO approval_events(request_id, event_type, actor_id, occurred_at) VALUES (?, 'expired', ?, ?)",
+                    (request_id, approver_id, now),
+                )
             else:
                 db.execute(
                     """UPDATE approval_requests SET status = ?, approver_id = ?, decided_at = ?, decision_note = ?
                        WHERE request_id = ? AND status = 'pending'""",
                     (decision, approver_id, now, note, request_id),
+                )
+                db.execute(
+                    "INSERT INTO approval_events(request_id, event_type, actor_id, occurred_at, note) VALUES (?, ?, ?, ?, ?)",
+                    (request_id, decision, approver_id, now, note),
                 )
             db.row_factory = sqlite3.Row
             result = db.execute("SELECT * FROM approval_requests WHERE request_id = ?", (request_id,)).fetchone()
@@ -139,6 +162,18 @@ class ApprovalService:
             rows = db.execute(
                 "SELECT * FROM approval_requests WHERE status = 'pending' ORDER BY created_at LIMIT ?",
                 (limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def events(self, request_id: str) -> list[dict[str, Any]]:
+        """Return the chronological append-only event trail for one request."""
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 36:
+            raise ValueError("request_id must be a non-empty UUID")
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                "SELECT id, request_id, event_type, actor_id, occurred_at, note FROM approval_events WHERE request_id = ? ORDER BY id",
+                (request_id,),
             ).fetchall()
             return [dict(row) for row in rows]
 
