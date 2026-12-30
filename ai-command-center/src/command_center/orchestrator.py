@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from .agents import get_agent
-from .policy import is_authorized
+from .policy import is_agent_authorized
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ def validate_mission(mission: Mission, *, approved: bool = False) -> MissionResu
         if not value.strip():
             raise ValueError(f"Mission {field_name} cannot be empty")
     get_agent(mission.agent)
-    if not is_authorized(mission.action, approved=approved):
+    if not is_agent_authorized(mission.agent, mission.action, approved=approved):
         return MissionResult(
             "approval_required",
             mission.agent,
