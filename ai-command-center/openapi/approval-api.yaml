@@ -1,0 +1,112 @@
+openapi: 3.1.0
+info:
+  title: Mobistore Human Approval API
+  version: 0.1.0
+  description: >
+    Authenticated approval registry. Approval decisions are recorded but do not
+    trigger mission execution.
+servers:
+  - url: https://YOUR_APPROVAL_API_HOST
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service available
+  /v1/approvals:
+    post:
+      summary: Create a sensitive mission approval request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [agent, action, objective]
+              properties:
+                agent:
+                  type: string
+                action:
+                  type: string
+                objective:
+                  type: string
+                  minLength: 1
+                  maxLength: 12000
+                ttl_seconds:
+                  type: integer
+                  minimum: 30
+                  maximum: 86400
+                  default: 900
+      responses:
+        "201":
+          description: Request recorded; no mission executed
+        "400":
+          description: Invalid or unauthorized mission proposal
+        "401":
+          description: Missing or invalid bearer token
+  /v1/approvals/pending:
+    get:
+      summary: List pending requests (trusted approvers only)
+      responses:
+        "200":
+          description: Pending approval requests
+        "403":
+          description: Principal is not an approver
+  /v1/approvals/{request_id}:
+    get:
+      summary: Read a request and its audit events
+      description: Visible only to its requester or a trusted approver.
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Request and audit event history
+        "404":
+          description: Request not found or not visible to this principal
+  /v1/approvals/{request_id}/decision:
+    post:
+      summary: Approve or reject a request
+      description: Approver identity is derived from the bearer token, never from the body. No mission is executed.
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approved, rejected]
+                note:
+                  type: string
+                  maxLength: 1000
+      responses:
+        "200":
+          description: Decision recorded; no mission executed
+        "403":
+          description: Principal is not an approver
+        "409":
+          description: Request is no longer pending
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
