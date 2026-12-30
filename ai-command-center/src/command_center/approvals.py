@@ -53,6 +53,10 @@ class ApprovalService:
         self._identity(requester_id, "requester_id")
         if not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool) or not 30 <= ttl_seconds <= 86400:
             raise ValueError("ttl_seconds must be between 30 and 86400")
+        if not isinstance(mission.agent, str) or not isinstance(mission.action, str):
+            raise ValueError("mission agent and action must be strings")
+        if not isinstance(mission.objective, str) or not mission.objective.strip() or len(mission.objective) > 12_000:
+            raise ValueError("mission objective must contain 1 to 12000 characters")
         if not is_agent_authorized(mission.agent, mission.action):
             raise ValueError("mission is not assigned to this agent role")
         now = datetime.now(timezone.utc)
@@ -77,7 +81,7 @@ class ApprovalService:
             uuid.UUID(request_id)
         except ValueError as exc:
             raise ValueError("request_id must be a valid UUID") from exc
-        if decision not in {"approved", "rejected"}:
+        if not isinstance(decision, str) or decision not in {"approved", "rejected"}:
             raise ValueError("decision must be approved or rejected")
         if not isinstance(note, str) or len(note) > 1000:
             raise ValueError("note must be a string of at most 1000 characters")
