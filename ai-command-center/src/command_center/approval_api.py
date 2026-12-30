@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import sqlite3
 import uuid
 from typing import Any
@@ -162,3 +163,26 @@ class ApprovalAPI:
                 return self._respond(start_response, "404 Not Found", {"error": "request_not_found"})
             return self._respond(start_response, "200 OK", {"request": request, "events": events, "execution": "not_executed"})
         return self._respond(start_response, "404 Not Found", {"error": "not_found"})
+
+
+
+def create_app_from_environment() -> ApprovalAPI:
+    """Build the approval WSGI app from server-side environment configuration."""
+    raw_tokens = os.environ.get("COMMAND_CENTER_API_TOKENS_JSON", "")
+    raw_approvers = os.environ.get("COMMAND_CENTER_APPROVER_IDS_JSON", "")
+    if not raw_tokens or not raw_approvers:
+        raise ValueError("Approval API requires token digests and trusted approver IDs")
+    try:
+        token_digests = json.loads(raw_tokens)
+        approver_ids = json.loads(raw_approvers)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Approval API identity configuration must be valid JSON") from exc
+    if not isinstance(token_digests, dict) or not isinstance(approver_ids, list):
+        raise ValueError("Approval API expects a token digest object and an approver ID list")
+    if not set(approver_ids).issubset(token_digests):
+        raise ValueError("Every trusted approver must have a configured API token")
+    service = ApprovalService(
+        os.environ.get("COMMAND_CENTER_DB_PATH", "data/command_center.sqlite3"),
+        approver_ids=set(approver_ids),
+    )
+    return ApprovalAPI(service=service, token_digests=token_digests)
