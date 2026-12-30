@@ -67,3 +67,6 @@ Cette liste blanche n'est pas, à elle seule, une authentification. Le futur poi
 L'API d'approbation est séparée de l'API conversationnelle. Elle authentifie chaque requête avec un jeton Bearer, dérive le principal côté serveur, puis transmet ce principal au service d'approbation. Le corps HTTP ne peut pas fournir `requester_id`, `approver_id` ou `owner_id`. La liste blanche des approbateurs est une configuration serveur et doit être un sous-ensemble des principaux authentifiés.
 
 Les routes permettent de créer, lister, consulter et décider des demandes. Elles renvoient toujours `execution: not_executed`. Aucun endpoint ne transforme une approbation en exécution, et aucun worker n'est déclenché. Le service reste donc un registre de décisions, pas un moteur d'actions. Les services doivent rester derrière HTTPS, limitation de débit et journalisation sans secrets ni corps privés.
+
+
+Les événements d'approbation sont protégés par des triggers SQLite qui refusent toute mise à jour ou suppression. Cette immutabilité applicative protège contre les modifications ordinaires via la base ; elle ne remplace pas des sauvegardes chiffrées, des contrôles d'accès au fichier SQLite et une conservation externe inviolable en environnement de production.
