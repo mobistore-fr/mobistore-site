@@ -164,3 +164,10 @@ def test_request_visibility_is_limited_to_requester_or_approver(tmp_path):
         api, path=f"/v1/approvals/{request_id}", method="GET", token=TOKEN
     )
     assert visible["status"] == "200 OK"
+
+
+def test_health_check_is_minimal_and_does_not_require_authentication(tmp_path):
+    api, _ = make_app(tmp_path)
+    result = call(api, path="/health", method="GET", token="not-a-valid-token")
+    assert result["status"] == "200 OK"
+    assert result["payload"] == {"status": "ok"}
