@@ -39,3 +39,10 @@ La séparation par propriétaire est implémentée pour les conversations API, m
 - **Worker Cloudflare** : le contrôle Bearer et les limites de corps/délai sont présents, mais aucune mémoire conversationnelle, aucun contrôle anti-abus applicatif ni action externe n'est disponible. Configurer une règle de limitation de débit côté Cloudflare si le produit et le plan le permettent; vérifier son fonctionnement avec des tests avant ouverture.
 
 Ces mesures sont des exigences de déploiement, pas des protections toutes déjà actives. L'API et le Worker restent non déployés et doivent rester privés jusqu'à validation de ces contrôles.
+
+
+## Permissions par rôle
+
+Le contrôle des missions combine désormais deux vérifications : le niveau de risque de l'action et une liste blanche explicite des couples rôle/action. Une action inconnue ou non attribuée à un rôle reste refusée, même si un appelant transmet le booléen d'approbation. Pour une action sensible attribuée à un rôle, l'approbation explicite reste obligatoire. La validation d'une mission ne signifie jamais que l'action externe a été exécutée.
+
+La liste des capacités est maintenue dans `src/command_center/policy.py`. Toute nouvelle capacité doit être ajoutée explicitement, avec des tests négatifs et positifs. Les rôles ne doivent pas recevoir de droits simplement parce qu'un nouveau handler est ajouté.
