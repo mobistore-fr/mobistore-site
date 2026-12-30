@@ -95,3 +95,25 @@ def test_request_ttl_and_pending_limit_are_bounded(tmp_path):
         service.request(mission, requester_id="agent-finance", ttl_seconds=1)
     with pytest.raises(ValueError, match="limit"):
         service.pending(limit=True)
+
+
+@pytest.mark.parametrize("objective", ["", " "])
+def test_approval_request_rejects_empty_objective(tmp_path, objective):
+    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    with pytest.raises(ValueError, match="objective"):
+        service.request(
+            Mission("finance", "make_purchase", objective),
+            requester_id="agent-finance",
+        )
+
+
+def test_approval_decision_rejects_non_string_decision(tmp_path):
+    service = ApprovalService(tmp_path / "approvals.sqlite3")
+    request = service.request(
+        Mission("finance", "make_purchase", "Purchase"),
+        requester_id="agent-finance",
+    )
+    with pytest.raises(ValueError, match="decision"):
+        service.decide(
+            request["request_id"], approver_id="human-supervisor", decision=[]
+        )
