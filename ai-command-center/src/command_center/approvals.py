@@ -14,7 +14,12 @@ from .policy import is_agent_authorized
 class ApprovalService:
     """Persist approval decisions without executing approved missions."""
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(self, database_path: str | Path, *, approver_ids: set[str] | frozenset[str]) -> None:
+        if not isinstance(approver_ids, (set, frozenset)) or not approver_ids:
+            raise ValueError("approver_ids must be a non-empty set of trusted identities")
+        if any(not isinstance(item, str) or not item.strip() or len(item) > 128 for item in approver_ids):
+            raise ValueError("each approver identity must be a non-empty string of at most 128 characters")
+        self._approver_ids = frozenset(approver_ids)
         self.path = str(database_path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
@@ -75,6 +80,8 @@ class ApprovalService:
     def decide(self, request_id: str, *, approver_id: str, decision: str, note: str = "") -> dict[str, Any] | None:
         """Record one human decision, enforcing expiry and separation of duties."""
         self._identity(approver_id, "approver_id")
+        if approver_id not in self._approver_ids:
+            raise PermissionError("identity is not authorized to approve requests")
         if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 36:
             raise ValueError("request_id must be a non-empty UUID")
         try:
