@@ -303,4 +303,13 @@ Démarrage de développement/serveur WSGI, derrière un proxy HTTPS et une limit
 gunicorn --bind 127.0.0.1:8091 'command_center.approval_api:create_app_from_environment()'
 ```
 
+Le service Docker est également préparé, mais reste désactivé par défaut. Après configuration des variables dans le fichier `.env` local de l'hôte :
+
+```bash
+docker compose --profile approval-api up -d --build command-center-approval-api
+docker compose logs -f command-center-approval-api
+```
+
+Le conteneur utilise le volume SQLite partagé avec le centre de commande et n'expose que le port loopback 8091. Le reverse proxy HTTPS et la limitation de débit restent à configurer séparément.
+
 **Important :** cette API enregistre et expose les décisions, mais ne déclenche jamais une mission. Les réponses indiquent `execution: not_executed`. L'approbation ne constitue pas encore une autorisation d'exécution. Ne pas exposer le service publiquement avant d'avoir configuré TLS, rate limiting, secrets serveur, contrôle des journaux et sauvegardes SQLite.
