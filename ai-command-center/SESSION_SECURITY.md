@@ -60,3 +60,10 @@ Le module `ApprovalService` enregistre les demandes sensibles dans SQLite avec u
 Le service d'approbation exige maintenant une liste blanche non vide d'identités d'approbateurs configurées côté serveur lors de son initialisation. Une identité absente de cette liste ne peut pas enregistrer de décision. Le contrôle de séparation des tâches reste actif : le demandeur ne peut pas approuver sa propre demande.
 
 Cette liste blanche n'est pas, à elle seule, une authentification. Le futur point d'entrée HTTP doit dériver l'identité de l'approbateur du bearer token déjà vérifié par l'API, puis transmettre ce principal au service. Ne jamais accepter `approver_id` depuis le corps JSON comme preuve d'identité. Tant que ce branchement serveur n'est pas implémenté et testé, le service reste une brique interne et l'approbation ne peut autoriser aucune exécution.
+
+
+## API d'approbation — frontière d'identité
+
+L'API d'approbation est séparée de l'API conversationnelle. Elle authentifie chaque requête avec un jeton Bearer, dérive le principal côté serveur, puis transmet ce principal au service d'approbation. Le corps HTTP ne peut pas fournir `requester_id`, `approver_id` ou `owner_id`. La liste blanche des approbateurs est une configuration serveur et doit être un sous-ensemble des principaux authentifiés.
+
+Les routes permettent de créer, lister, consulter et décider des demandes. Elles renvoient toujours `execution: not_executed`. Aucun endpoint ne transforme une approbation en exécution, et aucun worker n'est déclenché. Le service reste donc un registre de décisions, pas un moteur d'actions. Les services doivent rester derrière HTTPS, limitation de débit et journalisation sans secrets ni corps privés.
