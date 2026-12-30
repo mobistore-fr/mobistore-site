@@ -68,3 +68,9 @@ def test_sensitive_approval_does_not_override_role_allowlist():
         approved=True,
     )
     assert result.status == "approval_required"
+
+
+def test_sensitive_action_requires_approval_for_permitted_role():
+    mission = Mission("finance", "make_purchase", "Purchase approved supplies")
+    assert validate_mission(mission).status == "approval_required"
+    assert validate_mission(mission, approved=True).status == "validated"
