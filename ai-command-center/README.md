@@ -278,6 +278,8 @@ Cette version ne remplace pas encore les workers Python permanents, SQLite ni Wh
 
 Le module `approval_api.py` expose une API WSGI distincte, protégée par les mêmes jetons Bearer à forte entropie que les autres services. Les identifiants des approbateurs sont dérivés du principal authentifié côté serveur ; le client ne peut pas déclarer l'identité de la personne qui approuve.
 
+Contrat OpenAPI : `openapi/approval-api.yaml`.
+
 Routes disponibles :
 
 - `POST /v1/approvals` : créer une demande pour un couple agent/action autorisé.
