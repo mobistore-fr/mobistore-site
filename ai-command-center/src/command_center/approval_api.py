@@ -179,6 +179,10 @@ def create_app_from_environment() -> ApprovalAPI:
         raise ValueError("Approval API identity configuration must be valid JSON") from exc
     if not isinstance(token_digests, dict) or not isinstance(approver_ids, list):
         raise ValueError("Approval API expects a token digest object and an approver ID list")
+    if any(not isinstance(item, str) or not item.strip() for item in approver_ids):
+        raise ValueError("Trusted approver IDs must be non-empty strings")
+    if len(set(approver_ids)) != len(approver_ids):
+        raise ValueError("Trusted approver IDs must be unique")
     if not set(approver_ids).issubset(token_digests):
         raise ValueError("Every trusted approver must have a configured API token")
     service = ApprovalService(
