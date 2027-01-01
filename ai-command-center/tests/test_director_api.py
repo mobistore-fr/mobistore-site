@@ -433,3 +433,41 @@ def test_specialist_consultation_rejects_director_and_duplicate_roles():
             result["status"] = status
         b"".join(app(environ, start_response))
         assert result["status"] == "400 Bad Request"
+
+
+def test_specialist_plan_is_fully_validated_before_any_model_call():
+    class RecordingProvider:
+        def __init__(self):
+            self.calls = 0
+        def generate(self, request):
+            self.calls += 1
+            from command_center.model_gateway import ModelResponse
+            return ModelResponse("Réponse.", "test", "test-model")
+
+    provider = RecordingProvider()
+    app = DirectorAPI(
+        api_token=TOKEN,
+        runtime=AgentRuntime(ModelGateway(provider)),
+    )
+    result = call(app, path="/v1/agents/consult", payload={
+        "assignments": [
+            {"agent": "finance", "prompt": "Analyse financière."},
+            {"agent": "unknown", "prompt": "Ce rôle n'existe pas."},
+        ]
+    })
+    assert result["status"] == "400 Bad Request"
+    assert provider.calls == 0
+
+
+def test_specialist_consultation_enforces_batch_and_prompt_limits():
+    app = make_app()
+    too_many = [
+        {"agent": agent, "prompt": "Analyse."}
+        for agent in ["business", "commercial", "technical", "finance", "research", "quality"]
+    ] + [{"agent": "director", "prompt": "Non autorisé."}]
+    assert call(app, path="/v1/agents/consult", payload={
+        "assignments": too_many
+    })["status"] == "400 Bad Request"
+    assert call(app, path="/v1/agents/consult", payload={
+        "assignments": [{"agent": "finance", "prompt": "x" * 4001}]
+    })["status"] == "400 Bad Request"
