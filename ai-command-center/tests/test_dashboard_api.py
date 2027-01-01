@@ -104,3 +104,25 @@ def test_dashboard_root_serves_local_html_without_auth(tmp_path):
     assert headers["Cache-Control"] == "no-store"
     assert b"Centre de commande" in body
     assert b"v1/dashboard" in body
+
+
+def test_dashboard_includes_pending_human_approvals_read_only(tmp_path):
+    from command_center.approvals import ApprovalService
+    from command_center.orchestrator import Mission
+
+    api, store = make_app(tmp_path)
+    approvals = ApprovalService(store.path, approver_ids={OWNER})
+    approvals.request(
+        Mission("finance", "prepare_report", "Review the quarterly budget"),
+        requester_id=OTHER,
+    )
+
+    result = call(api)
+    assert result["status"] == "200 OK"
+    summary = result["payload"]["approvals"]
+    assert summary["counts_by_status"] == {"pending": 1}
+    assert len(summary["pending"]) == 1
+    assert summary["pending"][0]["objective"] == "Review the quarterly budget"
+    assert summary["pending"][0]["agent"] == "finance"
+    assert result["payload"]["execution"] == "read_only"
+    assert approvals.pending()[0]["status"] == "pending"
