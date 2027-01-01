@@ -99,6 +99,28 @@ class DashboardAPI:
             return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
         try:
             snapshot = build_snapshot(self.store, recent_limit=20)
+            approvals = {"counts_by_status": {}, "pending": []}
+            with sqlite3.connect(self.store.path, timeout=10) as db:
+                tables = {row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )}
+                if "approval_requests" in tables:
+                    approvals["counts_by_status"] = {
+                        str(status): int(count) for status, count in db.execute(
+                            "SELECT status, COUNT(*) FROM approval_requests GROUP BY status"
+                        ).fetchall()
+                    }
+                    approvals["pending"] = [
+                        {
+                            "request_id": row[0], "agent": row[1], "action": row[2],
+                            "objective": row[3], "created_at": row[4], "expires_at": row[5],
+                        }
+                        for row in db.execute(
+                            """SELECT request_id, agent, action, objective, created_at, expires_at
+                               FROM approval_requests WHERE status = 'pending'
+                               ORDER BY created_at LIMIT 20"""
+                        ).fetchall()
+                    ]
         except (sqlite3.Error, OSError):
             return self._respond(start_response, "503 Service Unavailable", {"error": "dashboard_storage_unavailable"})
         return self._respond(start_response, "200 OK", {
@@ -115,6 +137,7 @@ class DashboardAPI:
             },
             "recent_runs": list(snapshot.recent_runs),
             "notion_snapshots": snapshot.notion_snapshots,
+            "approvals": approvals,
             "execution": "read_only",
         })
 
