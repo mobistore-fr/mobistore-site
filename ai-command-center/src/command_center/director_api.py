@@ -80,7 +80,8 @@ class DirectorAPI:
                 return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
             return self._respond(start_response, "200 OK", {"status": "ok"})
 
-        if environ.get("PATH_INFO") != "/v1/director/message":
+        request_path = environ.get("PATH_INFO")
+        if request_path not in {"/v1/director/message", "/v1/agents/consult"}:
             return self._respond(start_response, "404 Not Found", {"error": "not_found"})
         if environ.get("REQUEST_METHOD") != "POST":
             return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
@@ -118,7 +119,48 @@ class DirectorAPI:
             payload = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             return self._respond(start_response, "400 Bad Request", {"error": "invalid_json"})
-        if not isinstance(payload, dict) or set(payload) - {"message", "session_id"}:
+        if not isinstance(payload, dict):
+            return self._respond(start_response, "400 Bad Request", {"error": "invalid_payload"})
+        if request_path == "/v1/agents/consult":
+            if set(payload) != {"assignments"}:
+                return self._respond(start_response, "400 Bad Request", {"error": "invalid_payload"})
+            assignments = payload.get("assignments")
+            if not isinstance(assignments, list) or not 1 <= len(assignments) <= 6:
+                return self._respond(start_response, "400 Bad Request", {"error": "invalid_assignments"})
+            normalized = []
+            seen_agents = set()
+            for item in assignments:
+                if not isinstance(item, dict) or set(item) != {"agent", "prompt"}:
+                    return self._respond(start_response, "400 Bad Request", {"error": "invalid_assignment"})
+                agent = item.get("agent")
+                prompt = item.get("prompt")
+                if (not isinstance(agent, str) or agent == "director"
+                        or not isinstance(prompt, str) or not prompt.strip()
+                        or len(prompt) > 4000 or agent in seen_agents):
+                    return self._respond(start_response, "400 Bad Request", {"error": "invalid_assignment"})
+                try:
+                    from .agents import get_agent
+                    get_agent(agent)
+                except KeyError:
+                    return self._respond(start_response, "400 Bad Request", {"error": "unknown_agent"})
+                seen_agents.add(agent)
+                normalized.append((agent, prompt))
+            try:
+                invocations = self.runtime.invoke_many(normalized)
+            except Exception:
+                return self._respond(start_response, "502 Bad Gateway", {
+                    "error": "specialists_unavailable",
+                    "message": "Un ou plusieurs agents spécialisés sont temporairement indisponibles.",
+                })
+            return self._respond(start_response, "200 OK", {
+                "results": [{
+                    "agent": item.agent, "purpose": item.purpose,
+                    "response": item.response.text, "provider": item.response.provider,
+                    "model": item.response.model,
+                } for item in invocations],
+                "execution": "consultation_only_no_external_actions",
+            })
+        if set(payload) - {"message", "session_id"}:
             return self._respond(start_response, "400 Bad Request", {"error": "invalid_payload"})
         message = payload.get("message")
         if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE_CHARS:
