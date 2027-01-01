@@ -380,3 +380,56 @@ def test_api_rejects_oversized_bearer_and_non_string_content_type():
         result["status"] = status
     app(environ, start_response)
     assert result["status"] == "415 Unsupported Media Type"
+
+
+def test_specialist_consultation_dispatches_only_allowlisted_roles():
+    app = make_app("Analyse terminée.")
+    body = json.dumps({
+        "assignments": [
+            {"agent": "finance", "prompt": "Évalue les coûts."},
+            {"agent": "quality", "prompt": "Vérifie les risques."},
+        ]
+    }).encode()
+    environ = {
+        "REQUEST_METHOD": "POST",
+        "PATH_INFO": "/v1/agents/consult",
+        "CONTENT_LENGTH": str(len(body)),
+        "CONTENT_TYPE": "application/json",
+        "wsgi.input": io.BytesIO(body),
+        "HTTP_AUTHORIZATION": "Bearer " + TOKEN,
+    }
+    result = {}
+    def start_response(status, headers):
+        result["status"] = status
+    result["body"] = b"".join(app(environ, start_response))
+    payload = json.loads(result["body"])
+    assert result["status"] == "200 OK"
+    assert [item["agent"] for item in payload["results"]] == ["finance", "quality"]
+    assert all(item["response"] == "Analyse terminée." for item in payload["results"])
+    assert payload["execution"] == "consultation_only_no_external_actions"
+
+
+def test_specialist_consultation_rejects_director_and_duplicate_roles():
+    app = make_app()
+    for assignments in [
+        [{"agent": "director", "prompt": "Planifie."}],
+        [
+            {"agent": "finance", "prompt": "Analyse."},
+            {"agent": "finance", "prompt": "Analyse encore."},
+        ],
+        [{"agent": "unknown", "prompt": "Analyse."}],
+    ]:
+        body = json.dumps({"assignments": assignments}).encode()
+        environ = {
+            "REQUEST_METHOD": "POST",
+            "PATH_INFO": "/v1/agents/consult",
+            "CONTENT_LENGTH": str(len(body)),
+            "CONTENT_TYPE": "application/json",
+            "wsgi.input": io.BytesIO(body),
+            "HTTP_AUTHORIZATION": "Bearer " + TOKEN,
+        }
+        result = {}
+        def start_response(status, headers):
+            result["status"] = status
+        b"".join(app(environ, start_response))
+        assert result["status"] == "400 Bad Request"
