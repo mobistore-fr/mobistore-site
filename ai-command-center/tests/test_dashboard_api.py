@@ -30,13 +30,15 @@ def make_app(tmp_path):
     return api, store
 
 
-def call(app, *, path="/v1/dashboard", method="GET", token=OWNER_TOKEN):
+def call(app, *, path="/v1/dashboard", method="GET", token=OWNER_TOKEN, payload=None):
+    body = json.dumps(payload).encode() if payload is not None else b""
     environ = {
         "PATH_INFO": path,
         "REQUEST_METHOD": method,
         "HTTP_AUTHORIZATION": "Bearer " + token,
-        "wsgi.input": io.BytesIO(b""),
-        "CONTENT_LENGTH": "0",
+        "wsgi.input": io.BytesIO(body),
+        "CONTENT_LENGTH": str(len(body)),
+        "CONTENT_TYPE": "application/json",
     }
     result = {}
 
@@ -126,3 +128,48 @@ def test_dashboard_includes_pending_human_approvals_read_only(tmp_path):
     assert summary["pending"][0]["agent"] == "finance"
     assert result["payload"]["execution"] == "read_only"
     assert approvals.pending()[0]["status"] == "pending"
+
+def test_dashboard_specialist_consultation_is_authenticated_and_draft_only(tmp_path):
+    from command_center.agent_runtime import AgentRuntime
+    from command_center.model_gateway import ModelGateway, StubModelProvider
+
+    store = MissionStore(tmp_path / "consult-dashboard.sqlite3")
+    runtime = AgentRuntime(ModelGateway(StubModelProvider("Analyse spécialiste.")))
+    api = DashboardAPI(
+        store=store,
+        token_digests={OWNER: hashlib.sha256(OWNER_TOKEN.encode()).hexdigest(),
+                       OTHER: hashlib.sha256(OTHER_TOKEN.encode()).hexdigest()},
+        dashboard_ids={OWNER},
+        runtime=runtime,
+    )
+    result = call(api, path="/v1/agents/consult", method="POST", payload={
+        "assignments": [{"agent": "finance", "prompt": "Analyse le budget."},
+                        {"agent": "quality", "prompt": "Contrôle les risques."}]
+    })
+    assert result["status"] == "200 OK"
+    assert [item["agent"] for item in result["payload"]["results"]] == ["finance", "quality"]
+    assert result["payload"]["execution"] == "consultation_only_no_external_actions"
+    assert call(api, path="/v1/agents/consult", method="POST", token=OTHER,
+                payload={"assignments": [{"agent": "finance", "prompt": "Analyse."}]})["status"] == "403 Forbidden"
+
+
+def test_dashboard_specialist_consultation_rejects_invalid_plans(tmp_path):
+    from command_center.agent_runtime import AgentRuntime
+    from command_center.model_gateway import ModelGateway, StubModelProvider
+
+    store = MissionStore(tmp_path / "invalid-consult-dashboard.sqlite3")
+    api = DashboardAPI(
+        store=store,
+        token_digests={OWNER: hashlib.sha256(OWNER_TOKEN.encode()).hexdigest()},
+        dashboard_ids={OWNER},
+        runtime=AgentRuntime(ModelGateway(StubModelProvider())),
+    )
+    for assignments in [
+        [{"agent": "director", "prompt": "Do it."}],
+        [{"agent": "finance", "prompt": "A"}, {"agent": "finance", "prompt": "B"}],
+        [{"agent": "unknown", "prompt": "A"}],
+        [{"agent": "finance", "prompt": " "}],
+    ]:
+        result = call(api, path="/v1/agents/consult", method="POST",
+                      payload={"assignments": assignments})
+        assert result["status"] == "400 Bad Request"
