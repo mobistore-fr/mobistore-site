@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Mobistore Command Center Dashboard API
   version: 0.1.0
-  description: Read-only operational snapshot for authorized supervisors.
+  description: Operational snapshot and draft-only specialist consultations for authorized supervisors.
 servers:
   - url: https://YOUR_DASHBOARD_API_HOST
 security:
@@ -72,6 +72,71 @@ paths:
           description: Missing or invalid bearer token
         "403":
           description: Principal is not authorized to view the dashboard
+  /v1/agents/consult:
+    post:
+      summary: Consult specialist agents
+      description: Requires a valid bearer token and a principal in the dashboard allowlist. Invokes one to six distinct specialist roles for analysis only. Does not create missions, write to the queue, approve requests, or execute external actions. Requires OPENAI_API_KEY and OPENAI_MODEL on the server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [assignments]
+              properties:
+                assignments:
+                  type: array
+                  minItems: 1
+                  maxItems: 6
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [agent, prompt]
+                    properties:
+                      agent:
+                        type: string
+                        enum: [business, commercial, technical, finance, research, quality]
+                      prompt:
+                        type: string
+                        minLength: 1
+                        maxLength: 4000
+      responses:
+        "200":
+          description: Specialist responses; no external action was executed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results, execution]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [agent, purpose, response, provider, model]
+                      properties:
+                        agent: {type: string}
+                        purpose: {type: string}
+                        response: {type: string}
+                        provider: {type: string}
+                        model: {type: string}
+                  execution:
+                    const: consultation_only_no_external_actions
+        "400":
+          description: Invalid assignment plan or request body
+        "401":
+          description: Missing or invalid bearer token
+        "403":
+          description: Principal is not authorized to use the dashboard
+        "413":
+          description: Request body exceeds 32 KB
+        "415":
+          description: Content-Type must be application/json
+        "502":
+          description: Specialist provider unavailable
+        "503":
+          description: Specialist runtime is not configured
 components:
   securitySchemes:
     bearerAuth:
