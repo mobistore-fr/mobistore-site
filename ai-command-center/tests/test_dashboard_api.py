@@ -1,0 +1,82 @@
+import hashlib
+import io
+import json
+
+from command_center.dashboard_api import DashboardAPI
+from command_center.storage import MissionStore
+
+
+OWNER_TOKEN = "dashboard-owner-token-with-at-least-32-characters"
+OTHER_TOKEN = "dashboard-other-token-with-at-least-32-characters"
+OWNER = "human-supervisor"
+OTHER = "agent-worker"
+
+
+def make_app(tmp_path):
+    store = MissionStore(tmp_path / "dashboard.sqlite3")
+    store.save(
+        agent="finance", action="prepare_report", objective="Monthly report",
+        status="completed", result="Report prepared",
+    )
+    store.enqueue(agent="research", action="prepare_report", objective="Research suppliers")
+    api = DashboardAPI(
+        store=store,
+        token_digests={
+            OWNER: hashlib.sha256(OWNER_TOKEN.encode()).hexdigest(),
+            OTHER: hashlib.sha256(OTHER_TOKEN.encode()).hexdigest(),
+        },
+        dashboard_ids={OWNER},
+    )
+    return api, store
+
+
+def call(app, *, path="/v1/dashboard", method="GET", token=OWNER_TOKEN):
+    environ = {
+        "PATH_INFO": path,
+        "REQUEST_METHOD": method,
+        "HTTP_AUTHORIZATION": "Bearer " + token,
+        "wsgi.input": io.BytesIO(b""),
+        "CONTENT_LENGTH": "0",
+    }
+    result = {}
+
+    def start_response(status, headers):
+        result["status"] = status
+
+    result["body"] = b"".join(app(environ, start_response))
+    result["payload"] = json.loads(result["body"])
+    return result
+
+
+def test_dashboard_api_returns_read_only_operational_snapshot(tmp_path):
+    api, _ = make_app(tmp_path)
+    result = call(api)
+    assert result["status"] == "200 OK"
+    assert result["payload"]["metrics"]["total_runs"] == 1
+    assert result["payload"]["metrics"]["pending_queue_items"] == 1
+    assert len(result["payload"]["agents"]) == 7
+    assert result["payload"]["execution"] == "read_only"
+    assert result["payload"]["recent_runs"][0]["objective"] == "Monthly report"
+
+
+def test_dashboard_api_rejects_unauthenticated_and_non_dashboard_principals(tmp_path):
+    api, _ = make_app(tmp_path)
+    assert call(api, token="wrong")["status"] == "401 Unauthorized"
+    assert call(api, token=OTHER_TOKEN)["status"] == "403 Forbidden"
+
+
+def test_dashboard_api_is_get_only_and_has_public_health_probe(tmp_path):
+    api, _ = make_app(tmp_path)
+    assert call(api, method="POST")["status"] == "405 Method Not Allowed"
+    assert call(api, path="/health", method="GET", token="not-valid")["status"] == "200 OK"
+
+
+def test_dashboard_allowlist_must_be_subset_of_token_principals(tmp_path):
+    import pytest
+    store = MissionStore(tmp_path / "dashboard-invalid.sqlite3")
+    with pytest.raises(ValueError, match="configured API token"):
+        DashboardAPI(
+            store=store,
+            token_digests={OWNER: hashlib.sha256(OWNER_TOKEN.encode()).hexdigest()},
+            dashboard_ids={"missing-principal"},
+        )
