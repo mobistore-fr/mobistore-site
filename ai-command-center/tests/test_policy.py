@@ -31,3 +31,12 @@ def test_approval_does_not_grant_an_agent_an_unassigned_capability():
 
     assert not is_agent_authorized("finance", "publish_listing", approved=True)
     assert not is_agent_authorized("commercial", "send_external_email", approved=True)
+
+
+def test_role_assignment_is_separate_from_sensitive_approval():
+    from command_center.policy import is_agent_assigned, is_agent_authorized
+
+    assert is_agent_assigned("finance", "make_purchase")
+    assert not is_agent_authorized("finance", "make_purchase")
+    assert is_agent_authorized("finance", "make_purchase", approved=True)
+    assert not is_agent_assigned("finance", "publish_listing")
