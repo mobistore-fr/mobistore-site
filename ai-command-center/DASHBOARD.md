@@ -7,7 +7,8 @@ L'interface web `web/dashboard.html` est servie par l'API de supervision à la r
 - le nombre total de missions enregistrées ;
 - les éléments en attente dans la file ;
 - les missions terminées et celles bloquées ;
-- les vingt dernières missions connues.
+- les vingt dernières missions connues ;
+- le nombre de demandes d'approbation par statut et les demandes en attente (lecture seule).
 
 L'interface est volontairement en lecture seule. Elle n'exécute pas de mission, ne prend pas de décision d'approbation et ne déclenche aucun appel vers un service externe.
 
