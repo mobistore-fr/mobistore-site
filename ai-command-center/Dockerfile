@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
+COPY web ./web
 
 RUN pip install --no-cache-dir ".[production]" \
     && useradd --create-home --uid 10001 commandcenter \
