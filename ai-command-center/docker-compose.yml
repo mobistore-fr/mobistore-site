@@ -86,7 +86,9 @@ services:
       COMMAND_CENTER_API_TOKENS_JSON: ${COMMAND_CENTER_API_TOKENS_JSON:-}
       COMMAND_CENTER_DASHBOARD_IDS_JSON: ${COMMAND_CENTER_DASHBOARD_IDS_JSON:-}
       COMMAND_CENTER_DB_PATH: /app/data/command_center.sqlite3
-    command: ["gunicorn", "--workers", "2", "--threads", "4", "--timeout", "30", "--bind", "0.0.0.0:8092", "command_center.dashboard_api:create_app_from_environment()"]
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    command: ["gunicorn", "--workers", "2", "--threads", "4", "--timeout", "90", "--bind", "0.0.0.0:8092", "command_center.dashboard_api:create_app_from_environment()"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8092/health', timeout=3).read()"]
       interval: 30s
