@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Mobistore · Centre de commande</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#eef2ff;background:#0b1020;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% -10%,#24345b 0,transparent 36%),#0b1020}
+    .shell{max-width:1180px;margin:auto;padding:28px 22px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
+    .brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#8b9cff,#5d6ee8);display:grid;place-items:center;font-weight:900;color:#081024}
+    h1{font-size:clamp(22px,4vw,30px);margin:0;letter-spacing:-.7px}.sub{color:#9aa8c7;font-size:13px;margin-top:4px}
+    .pill{border:1px solid #293653;background:#111a30;border-radius:999px;padding:8px 12px;color:#aab8d5;font-size:12px}
+    .panel{background:#111a2d;border:1px solid #263451;border-radius:18px;padding:20px;box-shadow:0 12px 40px #03081755}
+    .auth{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:20px}.field{display:grid;gap:7px;flex:1;min-width:220px}label{font-size:12px;color:#9eacc9}
+    input{width:100%;background:#0b1325;border:1px solid #334463;border-radius:10px;padding:12px;color:#fff;font:inherit;outline:none}input:focus{border-color:#8799ff}
+    button{border:0;border-radius:10px;background:#8192ff;color:#081024;font-weight:750;padding:12px 17px;font:inherit;cursor:pointer}button.secondary{background:#202d49;color:#e3eaff}button:disabled{opacity:.55;cursor:wait}
+    .notice{font-size:13px;color:#a9b6d0;min-height:20px;margin:2px 0 16px}.notice.error{color:#ff9eaa}.notice.ok{color:#89dfba}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:16px 0 22px}.metric{background:#0d1629;border:1px solid #253552;border-radius:15px;padding:16px}.metric .k{font-size:12px;color:#9baac7}.metric .v{font-size:28px;font-weight:760;margin-top:8px;letter-spacing:-1px}.metric .hint{font-size:11px;color:#7183a5;margin-top:4px}
+    .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 12px}.section-head h2{font-size:17px;margin:0}.muted{color:#91a0bf;font-size:12px}
+    .agents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.agent{background:#0d1629;border:1px solid #253552;border-radius:13px;padding:14px}.agent strong{display:block;font-size:13px;text-transform:capitalize}.agent p{font-size:12px;color:#9aa9c6;line-height:1.5;margin:7px 0 0}
+    .table-wrap{overflow:auto;border:1px solid #263451;border-radius:14px}table{width:100%;border-collapse:collapse;min-width:620px;background:#0d1629}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #202d46;font-size:12px}th{color:#9aabc9;font-weight:600;background:#111c32}td{color:#dce5f8}tr:last-child td{border-bottom:0}.status{display:inline-block;padding:4px 8px;border-radius:99px;background:#1e2b46;color:#b9c9ed;font-size:11px}
+    .empty{padding:24px;text-align:center;color:#91a0bf;font-size:13px}.foot{color:#6f7f9e;font-size:11px;margin-top:22px;line-height:1.6}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.agents{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:520px){.shell{padding:20px 14px 40px}.top{align-items:flex-start}.pill{display:none}.grid{gap:9px}.metric{padding:13px}.metric .v{font-size:24px}.agents{grid-template-columns:1fr 1fr}.auth button{width:100%}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><div class="mark">M</div><div><h1>Centre de commande</h1><div class="sub">Supervision des agents · Mobistore</div></div></div>
+      <div class="pill" id="connection">● Déconnecté</div>
+    </header>
+    <section class="panel">
+      <div class="auth">
+        <div class="field"><label for="token">Jeton de supervision (Bearer)</label><input id="token" type="password" autocomplete="off" placeholder="Colle le jeton autorisé ici"></div>
+        <button id="connect">Connecter</button><button id="refresh" class="secondary" disabled>Actualiser</button>
+      </div>
+      <div id="notice" class="notice">Le jeton reste uniquement en mémoire dans cette page. Il n'est pas enregistré dans le navigateur.</div>
+      <div class="grid">
+        <div class="metric"><div class="k">Missions enregistrées</div><div class="v" id="total">—</div><div class="hint">Historique SQLite</div></div>
+        <div class="metric"><div class="k">En attente</div><div class="v" id="pending">—</div><div class="hint">File de missions</div></div>
+        <div class="metric"><div class="k">Terminées</div><div class="v" id="completed">—</div><div class="hint">Missions complétées</div></div>
+        <div class="metric"><div class="k">Bloquées / à examiner</div><div class="v" id="blocked">—</div><div class="hint">Approbation ou capacité manquante</div></div>
+      </div>
+      <div class="section-head"><h2>Agents spécialisés</h2><span class="muted" id="agent-count">7 rôles préconfigurés</span></div>
+      <div class="agents" id="agents"><div class="empty">Connecte-toi pour charger les agents.</div></div>
+      <div class="section-head"><h2>Activité récente</h2><span class="muted" id="updated">Aucune actualisation</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Agent</th><th>Mission</th><th>Action</th><th>Statut</th><th>Date UTC</th></tr></thead><tbody id="runs"><tr><td colspan="5" class="empty">Aucune donnée chargée.</td></tr></tbody></table></div>
+      <div class="foot">Vue en lecture seule. Cette interface ne lance pas de mission, n'approuve aucune opération et n'effectue aucune action externe. Les données affichées reflètent le dernier instantané renvoyé par l'API.</div>
+    </section>
+  </main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let bearer = "";
+  const notice = (message, kind="") => { $("notice").textContent=message; $("notice").className="notice "+kind; };
+  const safe = value => String(value ?? "—");
+  const render = data => {
+    const m=data.metrics || {};
+    $("total").textContent=safe(m.total_runs ?? 0);
+    $("pending").textContent=safe(m.pending_queue_items ?? 0);
+    $("completed").textContent=safe(m.completed_runs ?? 0);
+    $("blocked").textContent=safe(m.blocked_runs ?? 0);
+    $("agent-count").textContent=(data.agents?.length ?? 0)+" rôles configurés";
+    $("agents").replaceChildren();
+    for(const a of (data.agents || [])){
+      const card=document.createElement("article"); card.className="agent";
+      const title=document.createElement("strong"); title.textContent=safe(a.id);
+      const desc=document.createElement("p"); desc.textContent=safe(a.purpose);
+      card.append(title,desc); $("agents").append(card);
+    }
+    $("runs").replaceChildren();
+    const rows=data.recent_runs || [];
+    if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="empty";td.textContent="Aucune mission enregistrée.";tr.append(td);$("runs").append(tr);}
+    for(const r of rows){
+      const tr=document.createElement("tr");
+      for(const value of [r.agent,r.objective,r.action]){
+        const td=document.createElement("td");td.textContent=safe(value);tr.append(td);
+      }
+      const st=document.createElement("td"),badge=document.createElement("span");badge.className="status";badge.textContent=safe(r.status);st.append(badge);tr.append(st);
+      const date=document.createElement("td");date.textContent=safe(r.created_at);tr.append(date);$("runs").append(tr);
+    }
+    $("updated").textContent="Actualisé "+new Date().toLocaleTimeString("fr-FR");
+    $("connection").textContent="● Connecté"; $("connection").style.color="#89dfba";
+  };
+  async function load(){
+    if(!bearer){notice("Saisis le jeton de supervision pour te connecter.","error");return;}
+    $("refresh").disabled=true; $("connect").disabled=true; notice("Connexion à l'API…");
+    try{
+      const response=await fetch("/v1/dashboard",{headers:{Authorization:"Bearer "+bearer,Accept:"application/json"},cache:"no-store"});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(response.status===401?"Jeton invalide.":response.status===403?"Ce principal n'a pas accès au tableau de bord.":data.error || "Erreur API "+response.status);
+      render(data); notice("Données chargées. Interface en lecture seule.","ok"); $("refresh").disabled=false;
+    }catch(error){$("connection").textContent="● Déconnecté";$("connection").style.color="#ff9eaa";notice(error.message || "Connexion impossible.","error");}
+    finally{$("connect").disabled=false;}
+  }
+  $("connect").addEventListener("click",()=>{bearer=$("token").value.trim();load();});
+  $("refresh").addEventListener("click",load);
+  $("token").addEventListener("keydown",event=>{if(event.key==="Enter")$("connect").click();});
+})();
+</script>
+</body>
+</html>
