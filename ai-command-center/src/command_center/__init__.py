@@ -5,6 +5,7 @@ from .approval_api import ApprovalAPI
 from .approvals import ApprovalService
 from .coordinator import MissionCoordinator
 from .dashboard import CommandCenterSnapshot, build_snapshot
+from .dashboard_api import DashboardAPI
 from .engine import ExecutionResult, MissionEngine
 from .model_gateway import ModelGateway, ModelRequest, ModelResponse, StubModelProvider
 from .openai_provider import OpenAIProviderError, OpenAIResponsesProvider
@@ -18,6 +19,7 @@ __all__ = [
     "ApprovalAPI",
     "ApprovalService",
     "CommandCenterSnapshot",
+    "DashboardAPI",
     "ExecutionResult",
     "Mission",
     "ModelGateway",
