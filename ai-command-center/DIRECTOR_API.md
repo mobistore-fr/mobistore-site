@@ -81,3 +81,21 @@ Cette variante ne migre pas encore les workers Python, la file de missions SQLit
 Le plan Workers Free documente actuellement 100 000 requêtes par jour et 10 ms de CPU par invocation. Le temps d'attente réseau vers OpenAI n'est pas compté dans le temps CPU, mais les appels au modèle restent facturés par OpenAI. En cas de dépassement des quotas gratuits, les requêtes peuvent être refusées. Aucune disponibilité 24 h/24 n'est garantie par cette offre.
 
 Sécurité : garder le jeton long et privé, configurer une limite de débit adaptée dans Cloudflare si disponible sur le compte, surveiller les journaux sans y enregistrer les messages privés, et ne jamais activer de route d'action externe sans mécanisme d'approbation séparé.
+
+
+## Consultation coordonnée des agents spécialisés
+
+L'API Python expose également `POST /v1/agents/consult`. Elle accepte de 1 à 6 affectations distinctes parmi `business`, `commercial`, `technical`, `finance`, `research` et `quality`. Chaque affectation contient un rôle et une consigne de 4 000 caractères maximum.
+
+Exemple de corps :
+
+```json
+{
+  "assignments": [
+    {"agent": "finance", "prompt": "Évalue les coûts et les risques financiers."},
+    {"agent": "quality", "prompt": "Contrôle les risques et les critères de réussite."}
+  ]
+}
+```
+
+Le runtime valide toutes les affectations avant le premier appel, puis interroge les rôles séquentiellement. Un plan invalide ne déclenche aucun appel partiel. Les résultats sont des analyses de modèles ; cette route n'exécute aucune mission, aucun outil et aucune action externe. Les appels au fournisseur peuvent être facturés. Cette route appartient au service Python local : elle n'est pas implémentée dans le Worker Cloudflare JavaScript actuel.
