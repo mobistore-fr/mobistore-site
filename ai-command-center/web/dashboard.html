@@ -48,6 +48,20 @@
       <div class="agents" id="agents"><div class="empty">Connecte-toi pour charger les agents.</div></div>
       <div class="section-head"><h2>Approbations en attente</h2><span class="muted" id="approval-count">Aucune demande</span></div>
       <div class="table-wrap"><table><thead><tr><th>Agent</th><th>Action</th><th>Objectif</th><th>Expiration</th></tr></thead><tbody id="approvals"><tr><td colspan="4" class="empty">Aucune donnée chargée.</td></tr></tbody></table></div>
+      <div class="section-head"><h2>Consulter les spécialistes</h2><span class="muted">Analyse sans action externe</span></div>
+      <div class="panel" style="background:#0d1629;box-shadow:none">
+        <div class="field"><label for="specialist-prompt">Demande à analyser</label><input id="specialist-prompt" maxlength="4000" placeholder="Décris la question ou le problème à examiner"></div>
+        <div class="agents" style="margin:14px 0">
+          <label><input type="checkbox" class="specialist" value="business"> Stratégie</label>
+          <label><input type="checkbox" class="specialist" value="commercial"> Commercial</label>
+          <label><input type="checkbox" class="specialist" value="technical"> Technique</label>
+          <label><input type="checkbox" class="specialist" value="finance"> Finance</label>
+          <label><input type="checkbox" class="specialist" value="research"> Recherche</label>
+          <label><input type="checkbox" class="specialist" value="quality"> Qualité</label>
+        </div>
+        <button id="consult" disabled>Consulter les agents sélectionnés</button>
+        <div id="consult-results" aria-live="polite" style="margin-top:16px"></div>
+      </div>
       <div class="section-head"><h2>Activité récente</h2><span class="muted" id="updated">Aucune actualisation</span></div>
       <div class="table-wrap"><table><thead><tr><th>Agent</th><th>Mission</th><th>Action</th><th>Statut</th><th>Date UTC</th></tr></thead><tbody id="runs"><tr><td colspan="5" class="empty">Aucune donnée chargée.</td></tr></tbody></table></div>
       <div class="foot">Vue en lecture seule. Cette interface ne lance pas de mission, n'approuve aucune opération et n'effectue aucune action externe. Les données affichées reflètent le dernier instantané renvoyé par l'API.</div>
@@ -105,12 +119,33 @@
       const response=await fetch("/v1/dashboard",{headers:{Authorization:"Bearer "+bearer,Accept:"application/json"},cache:"no-store"});
       const data=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(response.status===401?"Jeton invalide.":response.status===403?"Ce principal n'a pas accès au tableau de bord.":data.error || "Erreur API "+response.status);
-      render(data); notice("Données chargées. Interface en lecture seule.","ok"); $("refresh").disabled=false;
+      render(data); notice("Données chargées. Les consultations restent sans action externe.","ok"); $("refresh").disabled=false; consultButton.disabled=false;
     }catch(error){$("connection").textContent="● Déconnecté";$("connection").style.color="#ff9eaa";notice(error.message || "Connexion impossible.","error");}
     finally{$("connect").disabled=false;}
   }
   $("connect").addEventListener("click",()=>{bearer=$("token").value.trim();load();});
   $("refresh").addEventListener("click",load);
+  const consultButton=$("consult");
+  consultButton.addEventListener("click",async()=>{
+    const prompt=$("specialist-prompt").value.trim();
+    const agents=Array.from(document.querySelectorAll(".specialist:checked")).map(item=>item.value);
+    const output=$("consult-results");
+    if(!bearer||!prompt||!agents.length){output.textContent="Connecte-toi, saisis une demande et sélectionne au moins un spécialiste.";return;}
+    consultButton.disabled=true;output.textContent="Consultation des spécialistes en cours…";
+    try{
+      const response=await fetch("/v1/agents/consult",{method:"POST",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({assignments:agents.map(agent=>({agent:agent,prompt:prompt}))}),cache:"no-store"});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Erreur API "+response.status);
+      output.replaceChildren();
+      for(const item of (data.results||[])){
+        const article=document.createElement("article");article.className="agent";article.style.marginBottom="10px";
+        const title=document.createElement("strong");title.textContent=item.agent+" · "+item.purpose;
+        const answer=document.createElement("p");answer.style.whiteSpace="pre-wrap";answer.textContent=item.response;
+        article.append(title,answer);output.append(article);
+      }
+    }catch(error){output.textContent=error.message||"Consultation impossible.";}
+    finally{consultButton.disabled=false;}
+  });
   $("token").addEventListener("keydown",event=>{if(event.key==="Enter")$("connect").click();});
 })();
 </script>
