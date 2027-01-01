@@ -149,7 +149,7 @@ def test_dashboard_specialist_consultation_is_authenticated_and_draft_only(tmp_p
     assert result["status"] == "200 OK"
     assert [item["agent"] for item in result["payload"]["results"]] == ["finance", "quality"]
     assert result["payload"]["execution"] == "consultation_only_no_external_actions"
-    assert call(api, path="/v1/agents/consult", method="POST", token=OTHER,
+    assert call(api, path="/v1/agents/consult", method="POST", token=OTHER_TOKEN,
                 payload={"assignments": [{"agent": "finance", "prompt": "Analyse."}]})["status"] == "403 Forbidden"
 
 
