@@ -9,9 +9,15 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from .agents import AGENTS
+from .agents import AGENTS, get_agent
+from .agent_runtime import AgentRuntime
+from .model_gateway import ModelGateway
+from .openai_provider import OpenAIResponsesProvider
 from .dashboard import build_snapshot
 from .storage import MissionStore
+
+MAX_CONSULT_BODY_BYTES = 32_000
+MAX_SPECIALIST_PROMPT_CHARS = 4_000
 
 
 class DashboardAPI:
@@ -19,7 +25,7 @@ class DashboardAPI:
 
     def __init__(
         self, *, store: MissionStore, token_digests: dict[str, str],
-        dashboard_ids: set[str] | frozenset[str],
+        dashboard_ids: set[str] | frozenset[str], runtime: AgentRuntime | None = None,
     ) -> None:
         if not isinstance(store, MissionStore):
             raise TypeError("store must be a MissionStore")
@@ -41,6 +47,9 @@ class DashboardAPI:
         self.store = store
         self.token_digests = dict(token_digests)
         self.dashboard_ids = frozenset(dashboard_ids)
+        if runtime is not None and not isinstance(runtime, AgentRuntime):
+            raise TypeError("runtime must be an AgentRuntime or None")
+        self.runtime = runtime
 
     @staticmethod
     def _respond(start_response: Any, status: str, payload: dict[str, Any]) -> list[bytes]:
@@ -93,6 +102,59 @@ class DashboardAPI:
             return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
         if principal not in self.dashboard_ids:
             return self._respond(start_response, "403 Forbidden", {"error": "dashboard_access_denied"})
+        if path == "/v1/agents/consult":
+            if method != "POST":
+                return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
+            if self.runtime is None:
+                return self._respond(start_response, "503 Service Unavailable", {"error": "specialists_unavailable"})
+            content_type = environ.get("CONTENT_TYPE", "")
+            if not isinstance(content_type, str) or content_type.split(";", 1)[0].strip().lower() != "application/json":
+                return self._respond(start_response, "415 Unsupported Media Type", {"error": "content_type_must_be_json"})
+            try:
+                length = int(environ.get("CONTENT_LENGTH") or "0")
+            except (TypeError, ValueError):
+                return self._respond(start_response, "400 Bad Request", {"error": "invalid_content_length"})
+            if length < 1:
+                return self._respond(start_response, "400 Bad Request", {"error": "empty_body"})
+            if length > MAX_CONSULT_BODY_BYTES:
+                return self._respond(start_response, "413 Payload Too Large", {"error": "body_too_large"})
+            body = environ["wsgi.input"].read(length)
+            if len(body) != length:
+                return self._respond(start_response, "400 Bad Request", {"error": "incomplete_body"})
+            try:
+                payload = json.loads(body.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return self._respond(start_response, "400 Bad Request", {"error": "invalid_json"})
+            assignments = payload.get("assignments") if isinstance(payload, dict) and set(payload) == {"assignments"} else None
+            if not isinstance(assignments, list) or not 1 <= len(assignments) <= 6:
+                return self._respond(start_response, "400 Bad Request", {"error": "invalid_assignments"})
+            normalized, seen = [], set()
+            for item in assignments:
+                if not isinstance(item, dict) or set(item) != {"agent", "prompt"}:
+                    return self._respond(start_response, "400 Bad Request", {"error": "invalid_assignment"})
+                agent, prompt = item["agent"], item["prompt"]
+                if (not isinstance(agent, str) or agent == "director" or agent in seen
+                        or not isinstance(prompt, str) or not prompt.strip()
+                        or len(prompt) > MAX_SPECIALIST_PROMPT_CHARS):
+                    return self._respond(start_response, "400 Bad Request", {"error": "invalid_assignment"})
+                try:
+                    get_agent(agent)
+                except KeyError:
+                    return self._respond(start_response, "400 Bad Request", {"error": "unknown_agent"})
+                seen.add(agent)
+                normalized.append((agent, prompt))
+            try:
+                results = self.runtime.invoke_many(normalized)
+            except Exception:
+                return self._respond(start_response, "502 Bad Gateway", {"error": "specialists_unavailable"})
+            return self._respond(start_response, "200 OK", {
+                "results": [{
+                    "agent": item.agent, "purpose": item.purpose,
+                    "response": item.response.text, "provider": item.response.provider,
+                    "model": item.response.model,
+                } for item in results],
+                "execution": "consultation_only_no_external_actions",
+            })
         if path != "/v1/dashboard":
             return self._respond(start_response, "404 Not Found", {"error": "not_found"})
         if method != "GET":
@@ -159,6 +221,10 @@ def create_app_from_environment() -> DashboardAPI:
     if len(set(dashboard_ids)) != len(dashboard_ids):
         raise ValueError("Dashboard principal IDs must be unique")
     store = MissionStore(os.environ.get("COMMAND_CENTER_DB_PATH", "data/command_center.sqlite3"))
+    runtime = None
+    if os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_MODEL"):
+        runtime = AgentRuntime(ModelGateway(OpenAIResponsesProvider()))
     return DashboardAPI(
-        store=store, token_digests=token_digests, dashboard_ids=set(dashboard_ids)
+        store=store, token_digests=token_digests, dashboard_ids=set(dashboard_ids),
+        runtime=runtime,
     )
