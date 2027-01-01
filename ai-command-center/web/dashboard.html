@@ -46,6 +46,8 @@
       </div>
       <div class="section-head"><h2>Agents spécialisés</h2><span class="muted" id="agent-count">7 rôles préconfigurés</span></div>
       <div class="agents" id="agents"><div class="empty">Connecte-toi pour charger les agents.</div></div>
+      <div class="section-head"><h2>Approbations en attente</h2><span class="muted" id="approval-count">Aucune demande</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Agent</th><th>Action</th><th>Objectif</th><th>Expiration</th></tr></thead><tbody id="approvals"><tr><td colspan="4" class="empty">Aucune donnée chargée.</td></tr></tbody></table></div>
       <div class="section-head"><h2>Activité récente</h2><span class="muted" id="updated">Aucune actualisation</span></div>
       <div class="table-wrap"><table><thead><tr><th>Agent</th><th>Mission</th><th>Action</th><th>Statut</th><th>Date UTC</th></tr></thead><tbody id="runs"><tr><td colspan="5" class="empty">Aucune donnée chargée.</td></tr></tbody></table></div>
       <div class="foot">Vue en lecture seule. Cette interface ne lance pas de mission, n'approuve aucune opération et n'effectue aucune action externe. Les données affichées reflètent le dernier instantané renvoyé par l'API.</div>
@@ -70,6 +72,17 @@
       const title=document.createElement("strong"); title.textContent=safe(a.id);
       const desc=document.createElement("p"); desc.textContent=safe(a.purpose);
       card.append(title,desc); $("agents").append(card);
+    }
+    $("approvals").replaceChildren();
+    const pendingApprovals=data.approvals?.pending || [];
+    $("approval-count").textContent=pendingApprovals.length+" demande(s) en attente";
+    if(!pendingApprovals.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.className="empty";td.textContent="Aucune approbation en attente.";tr.append(td);$("approvals").append(tr);}
+    for(const a of pendingApprovals){
+      const tr=document.createElement("tr");
+      for(const value of [a.agent,a.action,a.objective,a.expires_at]){
+        const td=document.createElement("td");td.textContent=safe(value);tr.append(td);
+      }
+      $("approvals").append(tr);
     }
     $("runs").replaceChildren();
     const rows=data.recent_runs || [];
