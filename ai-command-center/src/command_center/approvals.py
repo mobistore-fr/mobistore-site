@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .orchestrator import Mission
-from .policy import is_agent_authorized
+from .policy import is_agent_assigned
 
 
 class ApprovalService:
@@ -87,7 +87,7 @@ class ApprovalService:
             raise ValueError("mission agent and action must be strings")
         if not isinstance(mission.objective, str) or not mission.objective.strip() or len(mission.objective) > 12_000:
             raise ValueError("mission objective must contain 1 to 12000 characters")
-        if not is_agent_authorized(mission.agent, mission.action):
+        if not is_agent_assigned(mission.agent, mission.action):
             raise ValueError("mission is not assigned to this agent role")
         now = datetime.now(timezone.utc)
         request_id = str(uuid.uuid4())
