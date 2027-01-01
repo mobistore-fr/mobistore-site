@@ -1,0 +1,79 @@
+openapi: 3.1.0
+info:
+  title: Mobistore Command Center Dashboard API
+  version: 0.1.0
+  description: Read-only operational snapshot for authorized supervisors.
+servers:
+  - url: https://YOUR_DASHBOARD_API_HOST
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: Service available
+  /v1/dashboard:
+    get:
+      summary: Read operational snapshot
+      description: Requires a valid bearer token and a principal in the dashboard allowlist. No write or execution operation is exposed.
+      responses:
+        "200":
+          description: Read-only operational snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agents, metrics, recent_runs, notion_snapshots, execution]
+                properties:
+                  agents:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        purpose:
+                          type: string
+                  metrics:
+                    type: object
+                    properties:
+                      total_runs:
+                        type: integer
+                      counts_by_status:
+                        type: object
+                        additionalProperties:
+                          type: integer
+                      queue_counts_by_status:
+                        type: object
+                        additionalProperties:
+                          type: integer
+                      pending_queue_items:
+                        type: integer
+                      running_queue_items:
+                        type: integer
+                      completed_runs:
+                        type: integer
+                      blocked_runs:
+                        type: integer
+                      failed_runs:
+                        type: integer
+                  recent_runs:
+                    type: array
+                    items:
+                      type: object
+                  notion_snapshots:
+                    type: object
+                  execution:
+                    const: read_only
+        "401":
+          description: Missing or invalid bearer token
+        "403":
+          description: Principal is not authorized to view the dashboard
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
