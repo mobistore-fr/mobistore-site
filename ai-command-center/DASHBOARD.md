@@ -8,9 +8,10 @@ L'interface web `web/dashboard.html` est servie par l'API de supervision à la r
 - les éléments en attente dans la file ;
 - les missions terminées et celles bloquées ;
 - les vingt dernières missions connues ;
-- le nombre de demandes d'approbation par statut et les demandes en attente (lecture seule).
+- le nombre de demandes d'approbation par statut et les demandes en attente (lecture seule) ;
+- un panneau de consultation de un à six spécialistes, qui affiche leurs analyses sans créer de mission ni exécuter d'action externe.
 
-L'interface est volontairement en lecture seule. Elle n'exécute pas de mission, ne prend pas de décision d'approbation et ne déclenche aucun appel vers un service externe.
+La supervision des missions et approbations reste en lecture seule. Le panneau spécialiste déclenche uniquement des appels au fournisseur de modèle configuré côté serveur ; il ne crée pas de mission, ne prend pas de décision d'approbation et n'exécute aucune action externe. Les appels au modèle peuvent être facturés.
 
 ## Démarrage local
 
