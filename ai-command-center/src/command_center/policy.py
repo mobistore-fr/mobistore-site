@@ -24,7 +24,7 @@ SENSITIVE_ACTIONS = frozenset({
 AGENT_ACTIONS = {
     "director": frozenset({"prepare_report", "notion_read_sync", "send_external_email", "make_purchase", "publish_listing", "delete_data", "change_account_access", "accept_contract"}),
     "business": frozenset({"prepare_report"}),
-    "commercial": frozenset({"prepare_report", "send_external_email", "make_purchase", "publish_listing"}),
+    "commercial": frozenset({"prepare_report", "make_purchase", "publish_listing"}),
     "technical": frozenset({"prepare_report", "delete_data"}),
     "finance": frozenset({"prepare_report", "make_purchase", "accept_contract"}),
     "research": frozenset({"prepare_report", "notion_read_sync"}),
@@ -40,10 +40,13 @@ def is_authorized(action: str, *, approved: bool = False) -> bool:
     return classify_action(action) is RiskLevel.LOW or approved
 
 
-def is_agent_authorized(agent: str, action: str, *, approved: bool = False) -> bool:
-    """Require both role permission and action-level approval."""
+def is_agent_assigned(agent: str, action: str) -> bool:
+    """Return whether the role is assigned this capability, regardless of risk."""
     if not isinstance(agent, str) or not isinstance(action, str):
         return False
-    if action not in AGENT_ACTIONS.get(agent, frozenset()):
-        return False
-    return is_authorized(action, approved=approved)
+    return action in AGENT_ACTIONS.get(agent, frozenset())
+
+
+def is_agent_authorized(agent: str, action: str, *, approved: bool = False) -> bool:
+    """Require both role permission and action-level approval."""
+    return is_agent_assigned(agent, action) and is_authorized(action, approved=approved)
