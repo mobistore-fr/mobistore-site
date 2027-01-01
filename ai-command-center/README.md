@@ -36,7 +36,7 @@ commerciales externes.
 - `openai_provider.py` : adaptateur OpenAI Responses API, configuré uniquement par variables d'environnement.
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `whatsapp_webhook.py` : vérification Meta et réception sécurisée de messages texte dans une inbox SQLite.
-- `director_api.py` : API Bearer-authentifiée pour le Directeur, réponses brouillons uniquement et schéma OpenAPI pour une future GPT Action.
+- `director_api.py` : API Bearer-authentifiée pour le Directeur et la consultation coordonnée de six rôles spécialisés au maximum ; réponses d'analyse uniquement, aucune action externe.
 - `whatsapp_worker.py` : worker continu opt-in, reprise des messages bloqués, arrêt propre et journalisation sans contenu privé.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite, historique, file durable et snapshots Notion structurés.
@@ -344,3 +344,8 @@ Le service est limité à `127.0.0.1:8092`, partage le volume SQLite et doit res
 
 
 Documentation du tableau de bord web, de sa configuration et de son démarrage : [DASHBOARD.md](DASHBOARD.md).
+
+
+## Consultation coordonnée des agents
+
+Le Directeur API propose `POST /v1/agents/consult` pour interroger plusieurs rôles spécialisés dans une même requête. Le plan complet est validé avant tout appel, les rôles sont uniques et le nombre d'affectations est limité à six. Les agents répondent séquentiellement via le fournisseur configuré. Cette consultation ne crée pas de mission, ne modifie pas la file, ne demande pas d'approbation et n'exécute aucune action externe. Voir [DIRECTOR_API.md](DIRECTOR_API.md) et [openapi/director-api.yaml](openapi/director-api.yaml).
