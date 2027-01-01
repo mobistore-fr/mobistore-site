@@ -7,6 +7,70 @@ servers:
   - url: https://YOUR_WORKER.YOUR_SUBDOMAIN.workers.dev
     description: Replace with the actual workers.dev HTTPS hostname after deployment.
 paths:
+  /v1/agents/consult:
+    post:
+      operationId: consultSpecialistAgents
+      summary: Consulter plusieurs agents spécialisés
+      description: >
+        Transmet jusqu'à six demandes distinctes aux rôles spécialisés configurés.
+        Les réponses sont des analyses de modèle uniquement : aucun outil ni aucune
+        action externe n'est exécuté.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [assignments]
+              properties:
+                assignments:
+                  type: array
+                  minItems: 1
+                  maxItems: 6
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [agent, prompt]
+                    properties:
+                      agent:
+                        type: string
+                        enum: [business, commercial, technical, finance, research, quality]
+                      prompt:
+                        type: string
+                        minLength: 1
+                        maxLength: 4000
+      responses:
+        '200':
+          description: Résultats des consultations spécialisées
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results, execution]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [agent, purpose, response, provider, model]
+                      properties:
+                        agent: {type: string}
+                        purpose: {type: string}
+                        response: {type: string}
+                        provider: {type: string}
+                        model: {type: string}
+                  execution:
+                    type: string
+                    const: consultation_only_no_external_actions
+        '400':
+          description: Plan de consultation invalide
+        '401':
+          description: Jeton Bearer absent ou invalide
+        '502':
+          description: Un agent spécialisé est indisponible
   /v1/director/message:
     post:
       operationId: sendMessageToDirector
