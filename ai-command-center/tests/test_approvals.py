@@ -24,7 +24,7 @@ def test_approval_requires_different_human_and_records_decision(tmp_path):
         requester_id="agent-commercial",
     )
 
-    with pytest.raises(ValueError, match="cannot approve their own"):
+    with pytest.raises(PermissionError, match="not authorized"):
         service.decide(
             request["request_id"], approver_id="agent-commercial", decision="approved"
         )
