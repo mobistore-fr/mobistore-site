@@ -80,3 +80,27 @@ def test_dashboard_allowlist_must_be_subset_of_token_principals(tmp_path):
             token_digests={OWNER: hashlib.sha256(OWNER_TOKEN.encode()).hexdigest()},
             dashboard_ids={"missing-principal"},
         )
+
+
+def test_dashboard_root_serves_local_html_without_auth(tmp_path):
+    api, _ = make_app(tmp_path)
+    environ = {
+        "PATH_INFO": "/",
+        "REQUEST_METHOD": "GET",
+        "HTTP_AUTHORIZATION": "",
+        "wsgi.input": io.BytesIO(b""),
+        "CONTENT_LENGTH": "0",
+    }
+    result = {}
+    headers = {}
+
+    def start_response(status, response_headers):
+        result["status"] = status
+        headers.update(dict(response_headers))
+
+    body = b"".join(api(environ, start_response))
+    assert result["status"] == "200 OK"
+    assert headers["Content-Type"] == "text/html; charset=utf-8"
+    assert headers["Cache-Control"] == "no-store"
+    assert b"Centre de commande" in body
+    assert b"v1/dashboard" in body
