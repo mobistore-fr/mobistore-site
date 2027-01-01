@@ -94,6 +94,12 @@ seule de l'historique local. Cet instantané prépare l'intégration d'une inter
 de supervision ; il ne constitue pas encore un tableau de bord web et ne
 déclenche aucune mission.
 
+## Tableau de bord et consultation des spécialistes
+
+Le service `command-center-dashboard-api` (profil Docker `dashboard-api`) sert l'interface `web/dashboard.html` et expose un instantané opérationnel protégé par jeton Bearer. L'interface permet aussi de consulter un à six spécialistes via `POST /v1/agents/consult`. Cette consultation appelle le fournisseur OpenAI configuré sur le serveur (`OPENAI_API_KEY` et `OPENAI_MODEL`) et peut entraîner des coûts API.
+
+Les consultations sont des analyses uniquement : elles ne créent pas de mission, ne modifient pas la file, n'approuvent aucune demande et n'exécutent aucune action externe. Le jeton de supervision est conservé en mémoire dans la page et n'est pas stocké dans le navigateur. Le service reste limité à l'interface de supervision et aux principaux explicitement autorisés. Le contrat est décrit dans `openapi/dashboard-api.yaml`.
+
 ## Synchronisation Notion
 
 La synchronisation nécessite `NOTION_API_KEY` configurée dans l'environnement
