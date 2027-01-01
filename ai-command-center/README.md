@@ -341,3 +341,6 @@ docker compose logs -f command-center-dashboard-api
 ```
 
 Le service est limité à `127.0.0.1:8092`, partage le volume SQLite et doit rester derrière un proxy HTTPS et une limitation de débit si un accès distant est ajouté. La réponse est une photographie de l'état stocké, pas un flux temps réel.
+
+
+Documentation du tableau de bord web, de sa configuration et de son démarrage : [DASHBOARD.md](DASHBOARD.md).
