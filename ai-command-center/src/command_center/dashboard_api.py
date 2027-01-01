@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 from .agents import AGENTS
@@ -72,6 +73,21 @@ class DashboardAPI:
             if method != "GET":
                 return self._respond(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
             return self._respond(start_response, "200 OK", {"status": "ok"})
+        if path == "/" and method == "GET":
+            page = Path(__file__).resolve().parents[2] / "web" / "dashboard.html"
+            try:
+                body = page.read_bytes()
+            except OSError:
+                return self._respond(start_response, "503 Service Unavailable", {"error": "dashboard_ui_unavailable"})
+            start_response("200 OK", [
+                ("Content-Type", "text/html; charset=utf-8"),
+                ("Content-Length", str(len(body))),
+                ("Cache-Control", "no-store"),
+                ("X-Content-Type-Options", "nosniff"),
+                ("Referrer-Policy", "no-referrer"),
+                ("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"),
+            ])
+            return [body]
         principal = self._principal(environ)
         if principal is None:
             return self._respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
