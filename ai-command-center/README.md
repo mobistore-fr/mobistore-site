@@ -313,3 +313,31 @@ docker compose logs -f command-center-approval-api
 Le conteneur utilise le volume SQLite partagé avec le centre de commande et n'expose que le port loopback 8091. Le reverse proxy HTTPS et la limitation de débit restent à configurer séparément.
 
 **Important :** cette API enregistre et expose les décisions, mais ne déclenche jamais une mission. Les réponses indiquent `execution: not_executed`. L'approbation ne constitue pas encore une autorisation d'exécution. Ne pas exposer le service publiquement avant d'avoir configuré TLS, rate limiting, secrets serveur, contrôle des journaux et sauvegardes SQLite.
+
+
+## API de supervision en lecture seule
+
+Le module `dashboard_api.py` expose un instantané opérationnel via `GET /v1/dashboard` : sept rôles configurés, volumes de missions par statut, file d'attente, missions récentes et dernières synchronisations Notion. Il ne propose aucun endpoint d'écriture ou d'exécution. L'accès exige un jeton Bearer valide et un principal présent dans `COMMAND_CENTER_DASHBOARD_IDS_JSON`, lui-même obligatoirement défini dans `COMMAND_CENTER_API_TOKENS_JSON`.
+
+Configuration serveur fictive :
+
+```bash
+COMMAND_CENTER_API_TOKENS_JSON='{"human-supervisor":"<sha256-64-hex>","agent-worker":"<sha256-64-hex>"}'
+COMMAND_CENTER_DASHBOARD_IDS_JSON='["human-supervisor"]'
+COMMAND_CENTER_DB_PATH=data/command_center.sqlite3
+```
+
+Démarrage WSGI :
+
+```bash
+gunicorn --bind 127.0.0.1:8092 'command_center.dashboard_api:create_app_from_environment()'
+```
+
+Ou service Docker facultatif :
+
+```bash
+docker compose --profile dashboard-api up -d --build command-center-dashboard-api
+docker compose logs -f command-center-dashboard-api
+```
+
+Le service est limité à `127.0.0.1:8092`, partage le volume SQLite et doit rester derrière un proxy HTTPS et une limitation de débit si un accès distant est ajouté. La réponse est une photographie de l'état stocké, pas un flux temps réel.
