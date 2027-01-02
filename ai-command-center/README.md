@@ -375,6 +375,8 @@ dans `COMMAND_CENTER_APPROVER_IDS_JSON`, le destinataire propriétaire fixe dans
 Routes :
 - `POST /v1/whatsapp/replies` : enregistrer un brouillon ; le destinataire est
   fixé côté serveur et ne peut pas être choisi par le client.
+- `POST /v1/whatsapp/replies/from-inbox/{message_id}` : transformer le brouillon
+  d'un message entrant déjà traité en demande d'approbation, sans envoyer.
 - `GET /v1/whatsapp/replies/pending` : consulter les brouillons en attente
   (approbateurs uniquement).
 - `POST /v1/whatsapp/replies/{reply_id}/decision` : approuver ou refuser
