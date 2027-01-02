@@ -148,6 +148,25 @@ class WhatsAppReplyApprovalService:
             )
         return self.get(reply_id)
 
+    def pending(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                "UPDATE whatsapp_reply_approvals SET status='expired' WHERE status='pending' AND expires_at <= ?",
+                (now,),
+            )
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT reply_id, recipient, message, status, created_at, expires_at
+                   FROM whatsapp_reply_approvals WHERE status='pending'
+                   ORDER BY created_at LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
     def get(self, reply_id: str) -> dict[str, Any] | None:
         with self._connect() as db:
             db.row_factory = sqlite3.Row
