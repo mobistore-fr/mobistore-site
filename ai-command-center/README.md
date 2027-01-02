@@ -372,7 +372,7 @@ jetons Bearer dans `COMMAND_CENTER_API_TOKENS_JSON`, les principaux autorisés
 dans `COMMAND_CENTER_APPROVER_IDS_JSON`, le destinataire propriétaire fixe dans
 `WHATSAPP_ALLOWED_SENDER` et les identifiants Cloud API Meta.
 
-Interface web : ouvrir `/` sur le service `whatsapp-replies`, saisir un jeton approbateur et traiter les brouillons depuis le navigateur. Le jeton reste en mémoire et l'interface sépare l'approbation du bouton d'envoi.
+Interface web : ouvrir `/` sur le service `whatsapp-stack`, saisir un jeton approbateur et traiter les brouillons depuis le navigateur. Le jeton reste en mémoire et l'interface sépare l'approbation du bouton d'envoi.
 
 Routes :
 - `GET /v1/whatsapp/inbox/processed` : afficher les brouillons générés pour le numéro propriétaire.
