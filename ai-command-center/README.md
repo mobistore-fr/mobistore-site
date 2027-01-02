@@ -43,7 +43,8 @@ Cette option évite les frais d'API, mais elle n'est pas sans contraintes : le P
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `whatsapp_webhook.py` : vérification Meta et réception sécurisée de messages texte dans une inbox SQLite.
 - `director_api.py` : API Bearer-authentifiée pour le Directeur et la consultation coordonnée de six rôles spécialisés au maximum ; réponses d'analyse uniquement, aucune action externe.
-- `whatsapp_worker.py` : worker continu opt-in, reprise des messages bloqués, arrêt propre et journalisation sans contenu privé.
+- `whatsapp_worker.py` : worker strictement brouillon, reprise des messages bloqués, arrêt propre et journalisation sans contenu privé.
+- `whatsapp_reply_approvals.py` / `whatsapp_reply_api.py` : approbation authentifiée du texte et du destinataire, puis envoi distinct déclenché explicitement ; les envois ambigus sont bloqués en réconciliation manuelle.
 - `audit.py` : journal d'audit JSONL.
 - `storage.py` : persistance SQLite, historique, file durable et snapshots Notion structurés.
 - `notion_client.py` : client REST Notion minimal.
@@ -361,3 +362,36 @@ Documentation du tableau de bord web, de sa configuration et de son démarrage :
 ## Consultation coordonnée des agents
 
 Le Directeur API propose `POST /v1/agents/consult` pour interroger plusieurs rôles spécialisés dans une même requête. Le plan complet est validé avant tout appel, les rôles sont uniques et le nombre d'affectations est limité à six. Les agents répondent séquentiellement via le fournisseur configuré. Cette consultation ne crée pas de mission, ne modifie pas la file, ne demande pas d'approbation et n'exécute aucune action externe. Voir [DIRECTOR_API.md](DIRECTOR_API.md) et [openapi/director-api.yaml](openapi/director-api.yaml).
+
+## API de réponse WhatsApp avec approbation explicite
+
+Le worker de réception/génération ne possède aucun chemin d'envoi. Le service
+`whatsapp_reply_api.py` est séparé et disponible dans le profil Docker
+`whatsapp-replies`, sur le port loopback 8093. Il exige les empreintes des
+jetons Bearer dans `COMMAND_CENTER_API_TOKENS_JSON`, les principaux autorisés
+dans `COMMAND_CENTER_APPROVER_IDS_JSON`, le destinataire propriétaire fixe dans
+`WHATSAPP_ALLOWED_SENDER` et les identifiants Cloud API Meta.
+
+Routes :
+- `POST /v1/whatsapp/replies` : enregistrer un brouillon ; le destinataire est
+  fixé côté serveur et ne peut pas être choisi par le client.
+- `GET /v1/whatsapp/replies/pending` : consulter les brouillons en attente
+  (approbateurs uniquement).
+- `POST /v1/whatsapp/replies/{reply_id}/decision` : approuver ou refuser
+  explicitement le texte exact.
+- `POST /v1/whatsapp/replies/{reply_id}/dispatch` : envoyer un brouillon
+  approuvé une seule fois.
+- `GET /v1/whatsapp/replies/{reply_id}` : consulter le détail (approbateurs
+  uniquement).
+
+Démarrage après configuration des secrets sur l'hôte :
+
+```bash
+docker compose --profile whatsapp-replies up -d --build command-center-whatsapp-reply-api
+```
+
+Le service reste lié à `127.0.0.1:8093`. Tout accès distant doit passer par un
+proxy HTTPS, une limitation de débit et une politique de secrets adaptée.
+L'envoi n'est jamais automatique : il faut une requête authentifiée distincte
+après l'approbation. Un résultat réseau ambigu passe en état `uncertain` et ne
+peut pas être renvoyé automatiquement.
