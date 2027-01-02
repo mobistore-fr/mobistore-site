@@ -147,3 +147,18 @@ def test_reply_creation_rejects_client_selected_recipient(tmp_path):
     )
     assert status.startswith("400")
     assert sender.calls == []
+
+
+def test_api_rejects_malformed_approver_configuration(tmp_path):
+    import pytest
+    from command_center.whatsapp_reply_api import WhatsAppReplyAPI
+
+    service = WhatsAppReplyApprovalService(
+        tmp_path / "bad-config.sqlite3", approver_ids={"owner"}
+    )
+    with pytest.raises(ValueError, match="token_digests"):
+        WhatsAppReplyAPI(
+            service=service,
+            token_digests={},
+            allowed_recipient="33612345678",
+        )
