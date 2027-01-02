@@ -147,16 +147,12 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       WHATSAPP_INBOX_DATABASE: /app/data/command_center.sqlite3
-      WHATSAPP_AUTO_REPLY_ENABLED: ${WHATSAPP_AUTO_REPLY_ENABLED:-false}
       WHATSAPP_ALLOWED_SENDER: ${WHATSAPP_ALLOWED_SENDER:-}
-      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
-      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
-      WHATSAPP_GRAPH_API_VERSION: ${WHATSAPP_GRAPH_API_VERSION:-}
       COMMAND_CENTER_MODEL_PROVIDER: ${COMMAND_CENTER_MODEL_PROVIDER:-ollama}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
     command: ["command-center-whatsapp-worker", "--poll-seconds", "5", "--stale-after-seconds", "900"]
-    # Opt-in only. Drafts are the default; owner-only replies require WHATSAPP_AUTO_REPLY_ENABLED=true.
+    # Draft-only worker. Outbound replies require a separate authenticated explicit-approval flow.
     # No business actions are executed from WhatsApp messages.
 
 volumes:
