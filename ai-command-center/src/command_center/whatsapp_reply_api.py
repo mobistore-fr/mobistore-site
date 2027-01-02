@@ -134,13 +134,7 @@ class WhatsAppReplyAPI:
             if not self.service.approver_ids.__contains__(principal):
                 return self._respond(start_response, "403 Forbidden", {"error": "approver_not_authorized"})
             try:
-                with self.service._connect() as db:
-                    import sqlite3 as _sqlite3
-                    db.row_factory = _sqlite3.Row
-                    rows = db.execute(
-                        "SELECT reply_id, recipient, message, status, created_at, expires_at FROM whatsapp_reply_approvals WHERE status='pending' ORDER BY created_at LIMIT 50"
-                    ).fetchall()
-                return self._respond(start_response, "200 OK", {"replies": [dict(row) for row in rows]})
+                return self._respond(start_response, "200 OK", {"replies": self.service.pending()})
             except sqlite3.Error:
                 return self._respond(start_response, "503 Service Unavailable", {"error": "reply_storage_unavailable"})
 
@@ -196,7 +190,7 @@ class WhatsAppReplyAPI:
                     return self._respond(start_response, "503 Service Unavailable", {"error": "reply_storage_unavailable"})
                 if reply is None:
                     return self._respond(start_response, "404 Not Found", {"error": "reply_not_found"})
-                if reply["approver_id"] not in (None, principal) and principal not in self.service.approver_ids:
+                if principal not in self.service.approver_ids:
                     return self._respond(start_response, "404 Not Found", {"error": "reply_not_found"})
                 return self._respond(start_response, "200 OK", {"reply": reply, "execution": "not_executed"})
 
