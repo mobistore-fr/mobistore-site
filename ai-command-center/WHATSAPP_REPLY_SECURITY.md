@@ -62,6 +62,22 @@ Le service n'est pas activé par défaut. Les tests utilisent un expéditeur
 simulé et ne transmettent aucun message réel. La configuration Meta
 et l'hébergement public HTTPS restent à réaliser.
 
+## Exposition réseau — limite connue
+
+L'API d'approbation impose une authentification Bearer et limite la taille des
+corps de requête, mais elle ne dispose pas actuellement de limitation de débit
+applicative. Le binding Docker sur loopback n'est pas une protection suffisante
+dès qu'un tunnel rend le proxy accessible depuis Internet. Un Quick Tunnel HTTPS
+n'ajoute pas, à lui seul, de contrôle d'accès ou de limitation de débit.
+
+En conséquence, le tunnel temporaire doit être utilisé uniquement pendant des
+tests supervisés, puis arrêté. Avant toute exposition permanente, placer une
+protection d'accès et une limitation de débit en amont de l'interface et de
+l'API, tout en laissant la route webhook accessible à Meta et protégée par la
+vérification de signature. Vérifier les fonctionnalités et quotas réellement
+disponibles chez le fournisseur choisi. Ne pas considérer le montage actuel
+comme prêt pour une exploitation publique 24 h/24.
+
 ## Validation
 
 Les tests de sécurité couvrent l'authentification, la restriction des routes
