@@ -12,7 +12,7 @@ from typing import Any
 from .agents import AGENTS, get_agent
 from .agent_runtime import AgentRuntime
 from .model_gateway import ModelGateway
-from .openai_provider import OpenAIResponsesProvider
+from .model_providers import model_provider_from_environment
 from .dashboard import build_snapshot
 from .storage import MissionStore
 
@@ -222,8 +222,14 @@ def create_app_from_environment() -> DashboardAPI:
         raise ValueError("Dashboard principal IDs must be unique")
     store = MissionStore(os.environ.get("COMMAND_CENTER_DB_PATH", "data/command_center.sqlite3"))
     runtime = None
-    if os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_MODEL"):
-        runtime = AgentRuntime(ModelGateway(OpenAIResponsesProvider()))
+    selected_provider = os.environ.get("COMMAND_CENTER_MODEL_PROVIDER", "openai").strip().lower()
+    if selected_provider == "ollama" or (
+        selected_provider == "openai" and os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_MODEL")
+    ):
+        try:
+            runtime = AgentRuntime(ModelGateway(model_provider_from_environment()))
+        except ValueError:
+            runtime = None
     return DashboardAPI(
         store=store, token_digests=token_digests, dashboard_ids=set(dashboard_ids),
         runtime=runtime,
