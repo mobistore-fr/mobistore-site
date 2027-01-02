@@ -104,3 +104,22 @@ def test_invalid_decision_is_rejected(tmp_path):
     draft = service.prepare(recipient="33612345678", message="Bonjour")
     with pytest.raises(ValueError, match="decision"):
         service.decide(draft["reply_id"], approver_id="owner", decision="send")
+
+
+
+def test_interrupted_sending_is_reconciled_to_uncertain(tmp_path):
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+
+    service = make_service(tmp_path)
+    draft = service.prepare(recipient="33612345678", message="Bonjour")
+    service.decide(draft["reply_id"], approver_id="owner", decision="approved")
+    stale = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    with sqlite3.connect(service.path) as db:
+        db.execute(
+            "UPDATE whatsapp_reply_approvals SET status='sending', decided_at=? WHERE reply_id=?",
+            (stale, draft["reply_id"]),
+        )
+
+    assert service.reconcile_stale_sending(older_than_seconds=120) == 1
+    assert service.get(draft["reply_id"])["status"] == "uncertain"
