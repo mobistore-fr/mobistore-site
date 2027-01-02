@@ -285,4 +285,6 @@ def test_review_page_is_served_without_exposing_api_data(tmp_path):
     assert captured["headers"]["X-Frame-Options"] == "DENY"
     assert "Content-Security-Policy" in captured["headers"]
     assert "Validation avant chaque envoi" in body
+    assert "Déconnexion" in body
+    assert "Session fermée" in body
     assert "localStorage" not in body
