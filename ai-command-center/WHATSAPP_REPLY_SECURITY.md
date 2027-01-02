@@ -55,7 +55,7 @@ L'API expose la création du brouillon, la liste des brouillons en attente, la
 décision explicite, puis une route d'envoi distincte. Le worker de génération
 reste strictement incapable d'envoyer.
 
-Le profil Docker `whatsapp-replies` expose le service uniquement sur
+Le profil Docker `whatsapp-stack` expose le service uniquement sur
 `127.0.0.1:8093` et sert une interface web de revue. Le jeton est gardé en
 mémoire côté page ; les actions d'approbation et d'envoi sont des clics séparés.
 Le service n'est pas activé par défaut. Les tests utilisent un expéditeur
