@@ -1,0 +1,118 @@
+openapi: 3.1.0
+info:
+  title: Director IA WhatsApp Reply Approval API
+  version: 1.0.0
+  description: >
+    Authenticated, owner-only WhatsApp reply workflow. Draft creation never
+    sends a message. Dispatch requires a separate explicit approval and action.
+servers:
+  - url: https://YOUR-HOST.example
+security:
+  - BearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      responses:
+        "200":
+          description: Service health
+  /v1/whatsapp/replies:
+    post:
+      summary: Create a reply draft for the configured owner
+      description: Recipient is fixed by server configuration; clients cannot select it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 4096
+                ttl_seconds:
+                  type: integer
+                  minimum: 30
+                  maximum: 86400
+      responses:
+        "201":
+          description: Draft created; no message sent
+        "400":
+          description: Invalid payload
+        "401":
+          description: Unauthorized
+  /v1/whatsapp/replies/pending:
+    get:
+      summary: List pending replies
+      description: Approver principals only.
+      responses:
+        "200":
+          description: Pending reply drafts
+        "403":
+          description: Approver identity required
+  /v1/whatsapp/replies/{reply_id}:
+    get:
+      summary: Read a reply
+      description: Approver principals only.
+      parameters:
+        - $ref: "#/components/parameters/ReplyId"
+      responses:
+        "200":
+          description: Reply record
+        "404":
+          description: Not found
+  /v1/whatsapp/replies/{reply_id}/decision:
+    post:
+      summary: Approve or reject a reply
+      parameters:
+        - $ref: "#/components/parameters/ReplyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approved, rejected]
+      responses:
+        "200":
+          description: Decision recorded; no message sent
+        "403":
+          description: Approver identity required
+        "409":
+          description: Reply is no longer pending
+  /v1/whatsapp/replies/{reply_id}/dispatch:
+    post:
+      summary: Dispatch one previously approved reply
+      description: Explicit authenticated action; ambiguous failures are not retried automatically.
+      parameters:
+        - $ref: "#/components/parameters/ReplyId"
+      responses:
+        "200":
+          description: WhatsApp accepted the outbound message
+        "403":
+          description: Approver identity required
+        "409":
+          description: Reply is not approved or is no longer dispatchable
+        "502":
+          description: Delivery outcome uncertain; inspect the stored reply before any manual action
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    ReplyId:
+      name: reply_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
