@@ -128,7 +128,7 @@ class WhatsAppReplyApprovalService:
             if row[4] <= now or row[2] != self._hash(row[0], row[1]):
                 db.execute("UPDATE whatsapp_reply_approvals SET status='expired' WHERE reply_id=?", (reply_id,))
                 raise ValueError("approval expired or content integrity check failed")
-            db.execute("UPDATE whatsapp_reply_approvals SET status='sending' WHERE reply_id=? AND status='approved'", (reply_id,))
+            db.execute("UPDATE whatsapp_reply_approvals SET status='sending', decided_at=? WHERE reply_id=? AND status='approved'", (now, reply_id))
         try:
             outbound_id = sender.send_text(row[0], row[1])
             if not isinstance(outbound_id, str) or not outbound_id.strip():
@@ -148,9 +148,22 @@ class WhatsAppReplyApprovalService:
             )
         return self.get(reply_id)
 
+    def reconcile_stale_sending(self, *, older_than_seconds: int = 120) -> int:
+        if not isinstance(older_than_seconds, int) or isinstance(older_than_seconds, bool) or older_than_seconds < 30:
+            raise ValueError("older_than_seconds must be at least 30")
+        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=older_than_seconds)).isoformat()
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE whatsapp_reply_approvals SET status='uncertain'
+                   WHERE status='sending' AND decided_at IS NOT NULL AND decided_at < ?""",
+                (cutoff,),
+            )
+            return cursor.rowcount
+
     def pending(self, *, limit: int = 50) -> list[dict[str, Any]]:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise ValueError("limit must be an integer between 1 and 100")
+        self.reconcile_stale_sending()
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
