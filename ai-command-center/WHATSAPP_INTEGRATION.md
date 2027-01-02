@@ -5,7 +5,8 @@
 - Le webhook vérifie le challenge Meta et la signature HMAC-SHA256, limite la taille du corps, filtre l'expéditeur autorisé et enregistre les messages texte dans SQLite avec déduplication.
 - Le module d'envoi sortant sait envoyer un message texte via l'API Cloud lorsqu'une fonction applicative appelle explicitement send_text().
 - L'envoi n'est jamais déclenché à l'import du module ni automatiquement à la réception d'un webhook.
-- Un worker continu opt-in traite inbox → Directeur IA et enregistre un brouillon. Une réponse automatique est disponible séparément, désactivée par défaut (`WHATSAPP_AUTO_REPLY_ENABLED=false`) et limitée au numéro propriétaire autorisé.
+- Un worker continu traite inbox → Directeur IA et enregistre uniquement un brouillon. Il ne possède aucun chemin d'envoi.
+- Une API séparée, authentifiée et réservée aux approbateurs, permet d'approuver un brouillon puis de déclencher explicitement un envoi unique vers le numéro propriétaire configuré.
 - Aucun compte Meta, secret, numéro, webhook public ou hébergement permanent n'est configuré par ce dépôt.
 
 ## Séparation des numéros
@@ -43,7 +44,7 @@ Cette fonction effectue un appel réseau réel et peut envoyer un message réel.
 1. Déployer le webhook sur une URL HTTPS publique et partager le même fichier SQLite persistant avec le worker.
 2. Configurer les secrets Meta et OpenAI dans le gestionnaire de secrets de l'hébergeur.
 3. Vérifier les tests, les coûts du modèle, les expéditeurs autorisés et les journaux avant d'activer le profil Docker `whatsapp`.
-4. Garder l'envoi sortant désactivé tant qu'un circuit d'approbation explicite n'est pas défini.
+4. Configurer l'API de réponse `whatsapp-replies` derrière HTTPS et vérifier les jetons Bearer, l'identité approbateur et le destinataire fixe ; aucun envoi ne doit être automatique.
 5. Raccorder séparément l'API du Directeur à l'interface ChatGPT après déploiement HTTPS.
 
 
@@ -71,10 +72,25 @@ Le service Compose est protégé par le profil opt-in `whatsapp` :
 Le profil Compose fournit également le webhook sur 127.0.0.1:8080 ; un reverse proxy HTTPS doit être configuré vers ce port. Les deux services partagent le même volume SQLite. Le profil n'est pas démarré par défaut. Chaque message traité appelle le fournisseur de modèle configuré. Avec Ollama sur un ordinateur personnel, il n'y a pas de frais par requête du fournisseur, mais l'ordinateur doit rester allumé et joignable. Avec un fournisseur API payant, chaque appel peut entraîner des frais. Un hébergement gratuit ne garantit pas un modèle IA permanent gratuit.
 
 
-## Réponse automatique au propriétaire (opt-in)
+## Approbation et envoi explicite
 
-La réponse automatique est désactivée par défaut. Après avoir vérifié l'application Meta, le numéro assistant, les identifiants, la fenêtre de service WhatsApp et les coûts éventuels, l'administrateur peut définir `WHATSAPP_AUTO_REPLY_ENABLED=true` dans l'environnement du worker. Les identifiants d'envoi sont `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` et `WHATSAPP_GRAPH_API_VERSION`.
+L'API `whatsapp_reply_api.py` est isolée du worker de génération. Elle utilise
+les jetons Bearer définis dans `COMMAND_CENTER_API_TOKENS_JSON`, les identités
+d'approbateurs de `COMMAND_CENTER_APPROVER_IDS_JSON`, et le destinataire fixe
+`WHATSAPP_ALLOWED_SENDER`. Le destinataire ne peut jamais être choisi depuis
+le texte entrant ou par le client API.
 
-Le worker envoie uniquement le brouillon généré au numéro `WHATSAPP_ALLOWED_SENDER`, défini côté serveur. Il ne lit jamais un destinataire à partir du texte entrant. Si l'envoi échoue, le brouillon reste disponible dans SQLite ; aucun secret, contenu privé ni détail d'exception n'est journalisé. Pour désactiver immédiatement l'envoi, remettre `WHATSAPP_AUTO_REPLY_ENABLED=false` et redémarrer le worker.
+Routes :
+- `POST /v1/whatsapp/replies` : créer un brouillon destiné au propriétaire.
+- `GET /v1/whatsapp/replies/pending` : consulter les brouillons (approbateurs).
+- `POST /v1/whatsapp/replies/{reply_id}/decision` : approuver ou refuser.
+- `POST /v1/whatsapp/replies/{reply_id}/dispatch` : déclencher un envoi approuvé.
+- `GET /v1/whatsapp/replies/{reply_id}` : consulter un brouillon (approbateurs).
 
-Ce mécanisme ne donne pas au Directeur le droit d'exécuter des achats, paiements, publications, suppressions ou autres actions sensibles. Ces opérations restent soumises à une approbation explicite distincte.
+Le service est disponible via le profil Docker `whatsapp-replies` sur
+`127.0.0.1:8093`. Les identifiants sortants Meta sont uniquement fournis au
+service API, jamais au worker de génération. L'approbation porte sur le
+destinataire et le contenu exact. Une erreur ou interruption après le début
+d'un envoi produit un état `uncertain` ; aucun renvoi automatique n'est permis.
+
+Contrat : [openapi/whatsapp-reply-api.yaml](openapi/whatsapp-reply-api.yaml).
