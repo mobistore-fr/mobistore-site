@@ -156,8 +156,8 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
     command: ["command-center-whatsapp-worker", "--poll-seconds", "5", "--stale-after-seconds", "900"]
-    # Opt-in only: creates Director drafts from inbound WhatsApp messages.
-    # It never sends WhatsApp replies or executes external actions.
+    # Opt-in only. Drafts are the default; owner-only replies require WHATSAPP_AUTO_REPLY_ENABLED=true.
+    # No business actions are executed from WhatsApp messages.
 
 volumes:
   command-center-data:
