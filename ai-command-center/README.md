@@ -397,10 +397,15 @@ Démarrage après configuration des secrets sur l'hôte :
 docker compose --profile whatsapp-stack up -d --build
 ```
 
-Le service reste lié à `127.0.0.1:8093`. Tout accès distant doit passer par un
-proxy HTTPS, une limitation de débit et une politique de secrets adaptée.
+Le service reste lié à `127.0.0.1:8093`. Tout accès distant doit passer par
+un proxy HTTPS, une limitation de débit et une politique de secrets adaptée.
+L'API n'intègre pas encore de limitation de débit applicative : le tunnel
+temporaire ne doit être utilisé que pendant des tests supervisés, puis arrêté.
+Avant toute exposition permanente, protéger l'interface et l'API en amont tout
+en laissant le webhook Meta accessible et protégé par sa signature. Ne pas
+considérer ce montage comme prêt pour une exploitation publique 24 h/24.
 L'envoi n'est jamais automatique : il faut une requête authentifiée distincte
 après l'approbation. Un résultat réseau ambigu passe en état `uncertain` et ne
 peut pas être renvoyé automatiquement.
 
-Guide de lancement Windows, scripts de démarrage/arrêt et génération du jeton propriétaire : [WHATSAPP_WINDOWS_SETUP.md](WHATSAPP_WINDOWS_SETUP.md).
+Guide de lancement Windows, scripts de démarrage/arrêt et génération du jeton propriétaire : [WHATSAPP_WINDOWS_SETUP.md](WHATSAPP_WINDOWS_SETUP.md). Détails : [WHATSAPP_REPLY_SECURITY.md](WHATSAPP_REPLY_SECURITY.md).
