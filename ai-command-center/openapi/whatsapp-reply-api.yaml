@@ -44,6 +44,30 @@ paths:
           description: Invalid payload
         "401":
           description: Unauthorized
+  /v1/whatsapp/replies/from-inbox/{message_id}:
+    post:
+      summary: Promote a processed inbox draft into the approval queue
+      description: Only messages from the configured owner sender and already processed by the Director can be promoted. No message is sent.
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "201":
+          description: Approval draft created; no message sent
+        "404":
+          description: Inbox message not found or sender is not the configured owner
+        "409":
+          description: Inbox message is not processed yet
   /v1/whatsapp/replies/pending:
     get:
       summary: List pending replies
