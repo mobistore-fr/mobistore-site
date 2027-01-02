@@ -5,7 +5,7 @@
 - Le webhook vérifie le challenge Meta et la signature HMAC-SHA256, limite la taille du corps, filtre l'expéditeur autorisé et enregistre les messages texte dans SQLite avec déduplication.
 - Le module d'envoi sortant sait envoyer un message texte via l'API Cloud lorsqu'une fonction applicative appelle explicitement send_text().
 - L'envoi n'est jamais déclenché à l'import du module ni automatiquement à la réception d'un webhook.
-- Un worker continu opt-in peut traiter inbox → Directeur IA et enregistrer un brouillon ; l'envoi WhatsApp automatique n'est pas activé.
+- Un worker continu opt-in traite inbox → Directeur IA et enregistre un brouillon. Une réponse automatique est disponible séparément, désactivée par défaut (`WHATSAPP_AUTO_REPLY_ENABLED=false`) et limitée au numéro propriétaire autorisé.
 - Aucun compte Meta, secret, numéro, webhook public ou hébergement permanent n'est configuré par ce dépôt.
 
 ## Séparation des numéros
@@ -69,3 +69,12 @@ Le service Compose est protégé par le profil opt-in `whatsapp` :
     docker compose --profile whatsapp up -d --build command-center-whatsapp-webhook command-center-whatsapp-worker
 
 Le profil Compose fournit également le webhook sur 127.0.0.1:8080 ; un reverse proxy HTTPS doit être configuré vers ce port. Les deux services partagent le même volume SQLite. Le profil n'est pas démarré par défaut. Chaque message traité appelle le fournisseur de modèle configuré. Avec Ollama sur un ordinateur personnel, il n'y a pas de frais par requête du fournisseur, mais l'ordinateur doit rester allumé et joignable. Avec un fournisseur API payant, chaque appel peut entraîner des frais. Un hébergement gratuit ne garantit pas un modèle IA permanent gratuit.
+
+
+## Réponse automatique au propriétaire (opt-in)
+
+La réponse automatique est désactivée par défaut. Après avoir vérifié l'application Meta, le numéro assistant, les identifiants, la fenêtre de service WhatsApp et les coûts éventuels, l'administrateur peut définir `WHATSAPP_AUTO_REPLY_ENABLED=true` dans l'environnement du worker. Les identifiants d'envoi sont `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` et `WHATSAPP_GRAPH_API_VERSION`.
+
+Le worker envoie uniquement le brouillon généré au numéro `WHATSAPP_ALLOWED_SENDER`, défini côté serveur. Il ne lit jamais un destinataire à partir du texte entrant. Si l'envoi échoue, le brouillon reste disponible dans SQLite ; aucun secret, contenu privé ni détail d'exception n'est journalisé. Pour désactiver immédiatement l'envoi, remettre `WHATSAPP_AUTO_REPLY_ENABLED=false` et redémarrer le worker.
+
+Ce mécanisme ne donne pas au Directeur le droit d'exécuter des achats, paiements, publications, suppressions ou autres actions sensibles. Ces opérations restent soumises à une approbation explicite distincte.
