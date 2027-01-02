@@ -1,8 +1,8 @@
-# AI Command Center
+# Directeur IA — centre de commande multi-agents
 
-Socle Python isolé du centre de commande multi-agents Mobistore. Le projet est
-conçu pour évoluer par étapes, avec une politique de refus par défaut et des
-intégrations externes limitées.
+Socle Python autonome du Directeur IA, conservé dans un sous-dossier et une
+branche de travail isolés. Le projet est conçu pour évoluer par étapes, avec
+une politique de refus par défaut et des intégrations externes limitées.
 
 ## État actuel
 
