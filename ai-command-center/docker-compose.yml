@@ -22,6 +22,8 @@ services:
     container_name: mobistore-director-api
     restart: unless-stopped
     init: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     profiles: ["director-api"]
     ports:
       - "127.0.0.1:8090:8090"
@@ -34,6 +36,9 @@ services:
       COMMAND_CENTER_DB_PATH: /app/data/command_center.sqlite3
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
+      COMMAND_CENTER_MODEL_PROVIDER: ${COMMAND_CENTER_MODEL_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
     command: ["gunicorn", "--workers", "2", "--threads", "4", "--timeout", "90", "--bind", "0.0.0.0:8090", "command_center.director_api:create_app_from_environment()"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3).read()"]
@@ -76,6 +81,8 @@ services:
     container_name: mobistore-dashboard-api
     restart: unless-stopped
     init: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     profiles: ["dashboard-api"]
     volumes:
       - command-center-data:/app/data
@@ -88,6 +95,9 @@ services:
       COMMAND_CENTER_DB_PATH: /app/data/command_center.sqlite3
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
+      COMMAND_CENTER_MODEL_PROVIDER: ${COMMAND_CENTER_MODEL_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
     command: ["gunicorn", "--workers", "2", "--threads", "4", "--timeout", "90", "--bind", "0.0.0.0:8092", "command_center.dashboard_api:create_app_from_environment()"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8092/health', timeout=3).read()"]
