@@ -15,6 +15,7 @@ from typing import Any
 
 from .whatsapp_reply_approvals import WhatsAppReplyApprovalService
 from .whatsapp_sender import WhatsAppCloudSender
+from .whatsapp_webhook import WhatsAppInbox
 
 MAX_BODY_BYTES = 16_000
 MAX_BEARER_CHARS = 512
@@ -27,6 +28,7 @@ class WhatsAppReplyAPI:
         service: WhatsAppReplyApprovalService,
         token_digests: dict[str, str],
         allowed_recipient: str,
+        inbox: WhatsAppInbox | None = None,
         sender: Any | None = None,
     ) -> None:
         if not isinstance(service, WhatsAppReplyApprovalService):
@@ -41,11 +43,14 @@ class WhatsAppReplyAPI:
             raise ValueError("token digests must be unique")
         if not isinstance(allowed_recipient, str) or not re.fullmatch(r"[1-9][0-9]{7,14}", allowed_recipient):
             raise ValueError("allowed_recipient must be an international number without '+'")
+        if inbox is not None and not isinstance(inbox, WhatsAppInbox):
+            raise TypeError("inbox must be a WhatsAppInbox")
         if sender is not None and not callable(getattr(sender, "send_text", None)):
             raise TypeError("sender must provide send_text(recipient, message)")
         self.service = service
         self.token_digests = dict(token_digests)
         self.allowed_recipient = allowed_recipient
+        self.inbox = inbox
         self.sender = sender
 
     @staticmethod
@@ -129,6 +134,40 @@ class WhatsAppReplyAPI:
             except sqlite3.Error:
                 return self._respond(start_response, "503 Service Unavailable", {"error": "reply_storage_unavailable"})
             return self._respond(start_response, "201 Created", {"reply": draft, "execution": "not_executed"})
+
+        inbox_prefix = "/v1/whatsapp/replies/from-inbox/"
+        if path.startswith(inbox_prefix) and method == "POST":
+            if self.inbox is None:
+                return self._respond(start_response, "503 Service Unavailable", {"error": "inbox_not_configured"})
+            message_id = path[len(inbox_prefix):]
+            try:
+                payload = self._body(environ)
+            except TypeError:
+                return self._respond(start_response, "415 Unsupported Media Type", {"error": "content_type_must_be_json"})
+            except OverflowError:
+                return self._respond(start_response, "413 Payload Too Large", {"error": "body_too_large"})
+            except ValueError as exc:
+                return self._respond(start_response, "400 Bad Request", {"error": str(exc)})
+            if payload:
+                return self._respond(start_response, "400 Bad Request", {"error": "invalid_payload"})
+            try:
+                inbound = self.inbox.get_message(message_id)
+            except ValueError:
+                return self._respond(start_response, "400 Bad Request", {"error": "invalid_message_id"})
+            except sqlite3.Error:
+                return self._respond(start_response, "503 Service Unavailable", {"error": "inbox_storage_unavailable"})
+            if inbound is None or inbound.get("sender") != self.allowed_recipient:
+                return self._respond(start_response, "404 Not Found", {"error": "inbox_message_not_found"})
+            if inbound.get("status") != "processed" or not isinstance(inbound.get("result"), str) or not inbound["result"].strip():
+                return self._respond(start_response, "409 Conflict", {"error": "inbox_message_not_processed"})
+            try:
+                draft = self.service.prepare(
+                    recipient=self.allowed_recipient,
+                    message=inbound["result"],
+                )
+            except sqlite3.Error:
+                return self._respond(start_response, "503 Service Unavailable", {"error": "reply_storage_unavailable"})
+            return self._respond(start_response, "201 Created", {"reply": draft, "source_message_id": message_id, "execution": "not_executed"})
 
         if path == "/v1/whatsapp/replies/pending" and method == "GET":
             if principal not in self.service.approver_ids:
@@ -219,9 +258,11 @@ def create_app_from_environment() -> WhatsAppReplyAPI:
         approver_ids=set(approver_ids),
     )
     sender = WhatsAppCloudSender.from_environment()
+    inbox = WhatsAppInbox(os.environ.get("WHATSAPP_INBOX_DATABASE", os.environ.get("COMMAND_CENTER_DB_PATH", "data/command_center.sqlite3")))
     return WhatsAppReplyAPI(
         service=service,
         token_digests=token_digests,
         allowed_recipient=allowed_recipient,
+        inbox=inbox,
         sender=sender,
     )
