@@ -42,7 +42,7 @@ Cette fonction effectue un appel réseau réel et peut envoyer un message réel.
 ## Étapes restantes avant une activation réelle
 
 1. Déployer le webhook sur une URL HTTPS publique et partager le même fichier SQLite persistant avec le worker.
-2. Configurer les secrets Meta et OpenAI dans le gestionnaire de secrets de l'hébergeur.
+2. Configurer les secrets Meta et les paramètres du fournisseur de modèle choisi dans l'environnement de l'hôte.
 3. Vérifier les tests, les coûts du modèle, les expéditeurs autorisés et les journaux avant d'activer le profil Docker `whatsapp`.
 4. Configurer l'API de réponse du profil `whatsapp-stack` derrière HTTPS et vérifier les jetons Bearer, l'identité approbateur et le destinataire fixe ; aucun envoi ne doit être automatique.
 5. Raccorder séparément l'API du Directeur à l'interface ChatGPT après déploiement HTTPS.
@@ -54,7 +54,7 @@ Le module `whatsapp_processor.py` réclame atomiquement un message en attente, l
 
 Le traitement n'envoie aucun message et n'exécute aucun outil ni aucune action externe. Le contenu entrant est encadré comme donnée non fiable ; les consignes du Directeur interdisent de le traiter comme une instruction de priorité supérieure. Les actions sensibles exigent toujours une validation explicite par un canal de confiance.
 
-Pour utiliser un modèle réel, l'application doit instancier explicitement `AgentRuntime(ModelGateway(OpenAIResponsesProvider()))`. Cela requiert `OPENAI_API_KEY` et `OPENAI_MODEL`, déclenche des appels API facturables selon le compte et le modèle, et n'est pas activé automatiquement par le webhook. Les tests utilisent un fournisseur simulé.
+Pour utiliser un modèle réel, l'application instancie le fournisseur sélectionné dans l'environnement : `AgentRuntime(ModelGateway(model_provider_from_environment()))`. Avec Ollama, cela utilise le modèle local configuré par `OLLAMA_MODEL` et `OLLAMA_BASE_URL`, sans clé API ; avec OpenAI, cela requiert `OPENAI_API_KEY` et `OPENAI_MODEL` et peut entraîner des frais. Ce traitement n'est pas déclenché automatiquement par le webhook. Les tests utilisent un fournisseur simulé.
 
 
 ## Worker continu opt-in
@@ -100,4 +100,4 @@ d'un envoi produit un état `uncertain` ; aucun renvoi automatique n'est permis.
 
 Contrat : [openapi/whatsapp-reply-api.yaml](openapi/whatsapp-reply-api.yaml).
 
-Guide Windows : [WHATSAPP_WINDOWS_SETUP.md](WHATSAPP_WINDOWS_SETUP.md). Pour un premier test sans domaine, un Cloudflare Quick Tunnel peut exposer `http://localhost:8088`, mais son URL est temporaire et n'offre aucune garantie de disponibilité ; utiliser un tunnel nommé pour une URL durable.
+Guide Windows : [WHATSAPP_WINDOWS_SETUP.md](WHATSAPP_WINDOWS_SETUP.md). Pour un premier test supervisé sans domaine, un Cloudflare Quick Tunnel peut exposer `http://localhost:8088`, mais son URL est temporaire et ne fournit ni contrôle d'accès applicatif ni limitation de débit. Un tunnel nommé peut fournir une URL stable, mais ne remplace pas ces protections : ne pas exposer durablement l'interface et l'API avant d'avoir mis en place un contrôle d'accès et une limitation de débit en amont.
