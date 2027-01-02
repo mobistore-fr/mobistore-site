@@ -72,6 +72,19 @@ class WhatsAppInbox:
             )
             return cursor.rowcount == 1
 
+    def get_message(self, message_id: str) -> dict[str, Any] | None:
+        """Fetch one inbox record by its provider message ID."""
+        if not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256:
+            raise ValueError("message_id must be a non-empty string of at most 256 characters")
+        with sqlite3.connect(self.path, timeout=10) as db:
+            db.execute("PRAGMA busy_timeout = 10000")
+            db.row_factory = sqlite3.Row
+            row = db.execute(
+                "SELECT * FROM whatsapp_inbox WHERE message_id = ?",
+                (message_id,),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
     def claim_next(self) -> dict[str, Any] | None:
         """Atomically claim the oldest pending inbound message."""
         with sqlite3.connect(self.path, timeout=10) as db:
