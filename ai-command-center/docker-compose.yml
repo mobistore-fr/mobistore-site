@@ -137,6 +137,8 @@ services:
     container_name: mobistore-whatsapp-director-worker
     restart: unless-stopped
     init: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     profiles: ["whatsapp"]
     volumes:
       - command-center-data:/app/data
@@ -145,6 +147,9 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       WHATSAPP_INBOX_DATABASE: /app/data/command_center.sqlite3
+      COMMAND_CENTER_MODEL_PROVIDER: ${COMMAND_CENTER_MODEL_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
     command: ["command-center-whatsapp-worker", "--poll-seconds", "5", "--stale-after-seconds", "900"]
     # Opt-in only: creates Director drafts from inbound WhatsApp messages.
     # It never sends WhatsApp replies or executes external actions.
