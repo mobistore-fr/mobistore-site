@@ -15,7 +15,7 @@ from wsgiref.simple_server import make_server
 
 from .agent_runtime import AgentRuntime
 from .model_gateway import ModelGateway
-from .openai_provider import OpenAIResponsesProvider
+from .model_providers import model_provider_from_environment
 from .storage import MissionStore
 
 MAX_BODY_BYTES = 32_000
@@ -273,9 +273,11 @@ def create_app_from_environment() -> DirectorAPI:
     if len(token) < 32 and not api_tokens:
         raise DirectorAPIConfigError("Configure COMMAND_CENTER_API_TOKEN or COMMAND_CENTER_API_TOKENS_JSON")
     try:
-        provider = OpenAIResponsesProvider()
+        provider = model_provider_from_environment()
     except ValueError as exc:
-        raise DirectorAPIConfigError("OPENAI_API_KEY and OPENAI_MODEL must be configured to enable the live Director API") from exc
+        raise DirectorAPIConfigError(
+            "Configure the selected model provider: Ollama needs OLLAMA_MODEL and a running local Ollama server; OpenAI needs OPENAI_API_KEY and OPENAI_MODEL"
+        ) from exc
     return DirectorAPI(
         api_token=token if len(token) >= 32 else None,
         runtime=AgentRuntime(ModelGateway(provider)),
