@@ -53,7 +53,7 @@ Aucun secret ne doit être ajouté au dépôt, à une capture d'écran, à un me
 5. Configurer les secrets uniquement sur l'hôte.
 6. Tester la réception avec le numéro personnel autorisé et vérifier la déduplication.
 7. Tester la génération et lire le brouillon enregistré.
-8. Déployer l'API d'approbation `whatsapp-replies` derrière HTTPS, configurer les jetons Bearer et vérifier les rôles approbateurs.
+8. Démarrer le profil unifié `whatsapp-stack`, exposer le proxy Caddy via un tunnel HTTPS, configurer les jetons Bearer et vérifier les rôles approbateurs.
 9. Vérifier les règles Meta en vigueur, la fenêtre de service client, les éventuels modèles de message requis, les coûts et les mécanismes anti-boucle/anti-duplication.
 10. Ne jamais activer d'envoi automatique depuis le worker ; chaque envoi doit être déclenché séparément après approbation explicite du contenu et du destinataire.
 
@@ -70,4 +70,4 @@ Aucun secret ne doit être ajouté au dépôt, à une capture d'écran, à un me
 
 ## Blocage actuel
 
-Le dépôt contient les composants logiciels de réception, de génération de brouillons et l'API authentifiée d'approbation/envoi explicite. Aucun déploiement n'est effectué et aucun secret Meta, compte Meta, numéro dédié, URL HTTPS publique ou hébergement permanent n'est provisionné. La connexion réelle reste bloquée par ces prérequis externes. Le code seul ne crée pas de numéro WhatsApp, de compte Meta, de serveur public HTTPS ni de disponibilité 24 h/24. Aucun déploiement ni message réel n'est effectué par cette checklist.
+Le dépôt contient les composants logiciels de réception, de génération de brouillons, une interface web d'approbation et l'API authentifiée d'envoi explicite. Des scripts Windows automatisent le démarrage et l'arrêt locaux. Aucun déploiement n'est effectué et aucun secret Meta, compte Meta, numéro dédié, URL HTTPS publique ou hébergement permanent n'est provisionné. La connexion réelle reste bloquée par ces prérequis externes. Le code seul ne crée pas de numéro WhatsApp, de compte Meta, de serveur public HTTPS ni de disponibilité 24 h/24. Aucun déploiement ni message réel n'est effectué par cette checklist.
