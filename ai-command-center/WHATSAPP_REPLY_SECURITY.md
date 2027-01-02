@@ -56,8 +56,10 @@ décision explicite, puis une route d'envoi distincte. Le worker de génération
 reste strictement incapable d'envoyer.
 
 Le profil Docker `whatsapp-replies` expose le service uniquement sur
-`127.0.0.1:8093`. Il n'est pas activé par défaut. Les tests utilisent un
-expéditeur simulé et ne transmettent aucun message réel. La configuration Meta
+`127.0.0.1:8093` et sert une interface web de revue. Le jeton est gardé en
+mémoire côté page ; les actions d'approbation et d'envoi sont des clics séparés.
+Le service n'est pas activé par défaut. Les tests utilisent un expéditeur
+simulé et ne transmettent aucun message réel. La configuration Meta
 et l'hébergement public HTTPS restent à réaliser.
 
 ## Validation
