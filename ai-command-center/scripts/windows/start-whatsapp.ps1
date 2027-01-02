@@ -8,7 +8,8 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 if (-not (Test-Path ".env")) {
     throw "Fichier .env absent. Copie .env.example vers .env et renseigne les secrets côté machine."
 }
-try { docker info *> $null } catch { throw "Docker Desktop n'est pas démarré." }
+docker info *> $null
+if ($LASTEXITCODE -ne 0) { throw "Docker Desktop n'est pas démarré." }
 
 $envContent = Get-Content ".env" -Raw
 $required = @(
