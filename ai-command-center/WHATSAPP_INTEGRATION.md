@@ -44,7 +44,7 @@ Cette fonction effectue un appel réseau réel et peut envoyer un message réel.
 1. Déployer le webhook sur une URL HTTPS publique et partager le même fichier SQLite persistant avec le worker.
 2. Configurer les secrets Meta et OpenAI dans le gestionnaire de secrets de l'hébergeur.
 3. Vérifier les tests, les coûts du modèle, les expéditeurs autorisés et les journaux avant d'activer le profil Docker `whatsapp`.
-4. Configurer l'API de réponse `whatsapp-replies` derrière HTTPS et vérifier les jetons Bearer, l'identité approbateur et le destinataire fixe ; aucun envoi ne doit être automatique.
+4. Configurer l'API de réponse du profil `whatsapp-stack` derrière HTTPS et vérifier les jetons Bearer, l'identité approbateur et le destinataire fixe ; aucun envoi ne doit être automatique.
 5. Raccorder séparément l'API du Directeur à l'interface ChatGPT après déploiement HTTPS.
 
 
@@ -80,7 +80,7 @@ d'approbateurs de `COMMAND_CENTER_APPROVER_IDS_JSON`, et le destinataire fixe
 `WHATSAPP_ALLOWED_SENDER`. Le destinataire ne peut jamais être choisi depuis
 le texte entrant ou par le client API.
 
-Interface web : ouvrir `/` sur le service `whatsapp-replies`. Le jeton approbateur est saisi à la connexion, conservé uniquement en mémoire et jamais écrit dans le stockage navigateur. L'interface permet de consulter les brouillons traités, de les préparer pour validation, de les approuver/refuser puis de cliquer séparément pour l'envoi.
+Interface web : ouvrir `/` sur le service `whatsapp-stack`. Le jeton approbateur est saisi à la connexion, conservé uniquement en mémoire et jamais écrit dans le stockage navigateur. L'interface permet de consulter les brouillons traités, de les préparer pour validation, de les approuver/refuser puis de cliquer séparément pour l'envoi.
 
 Routes :
 - `GET /v1/whatsapp/inbox/processed` : lister les brouillons du numéro autorisé.
