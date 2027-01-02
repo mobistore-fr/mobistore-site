@@ -23,6 +23,12 @@ processus IA autonomes déjà déployés. Le moteur actuel prépare et exécute
 uniquement les handlers locaux enregistrés ; il ne réalise pas d'actions
 commerciales externes.
 
+## Utiliser un modèle local sans API payante
+
+Le fournisseur `OllamaChatProvider` permet d'utiliser un modèle installé sur l'ordinateur, sans clé API ni facturation par requête. Configurer `COMMAND_CENTER_MODEL_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b` et, en exécution locale directe, `OLLAMA_BASE_URL=http://127.0.0.1:11434`. Ollama doit être installé, démarré et le modèle téléchargé au préalable. Pour les services Docker Compose, `OLLAMA_BASE_URL` est par défaut `http://host.docker.internal:11434` afin de joindre Ollama sur la machine hôte.
+
+Cette option évite les frais d'API, mais elle n'est pas sans contraintes : le PC doit rester allumé, le modèle consomme de la mémoire et du CPU/GPU, et les performances dépendent du matériel. Ne pas publier le port Ollama sur Internet. Le fournisseur OpenAI reste disponible uniquement si `COMMAND_CENTER_MODEL_PROVIDER=openai` est explicitement sélectionné et ses identifiants configurés.
+
 ## Architecture
 
 - `src/command_center/agents.py` : registre des rôles spécialisés.
