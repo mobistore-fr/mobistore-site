@@ -1,7 +1,7 @@
-"""Continuous, opt-in WhatsApp inbox worker for Director replies.
+"""Draft-only WhatsApp inbox worker for Director replies.
 
-Draft generation is always local to the inbox. Sending is separately opt-in and
-restricted to the single configured owner number; no business actions are run.
+This worker never sends messages or executes business actions. Outbound replies
+must use a separate authenticated, explicitly approved dispatch flow.
 """
 from __future__ import annotations
 
@@ -29,7 +29,6 @@ def build_processor_from_environment():
             "Configure the selected model provider; for free local inference use Ollama with OLLAMA_MODEL and a running local server"
         ) from exc
     processor = WhatsAppMessageProcessor(inbox, AgentRuntime(ModelGateway(provider)))
-    auto_reply = os.getenv("WHATSAPP_AUTO_REPLY_ENABLED", "false").strip().lower() == "true"
     return inbox, processor
 
 
@@ -43,7 +42,7 @@ def run_worker(
     stop_event: threading.Event | None = None,
     output: TextIO | None = None,
 ) -> int:
-    """Process pending drafts; optionally send only to the configured owner."""
+    """Process pending messages into drafts; never send outbound messages."""
     if not isinstance(inbox, WhatsAppInbox):
         raise TypeError("inbox must be a WhatsAppInbox")
     if not isinstance(processor, WhatsAppMessageProcessor):
@@ -92,7 +91,7 @@ def run_worker(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="command-center-whatsapp-worker",
-        description="Process WhatsApp inbox messages into Director drafts; owner-only replies are opt-in.",
+        description="Process WhatsApp inbox messages into Director drafts only.",
     )
     parser.add_argument("--poll-seconds", type=int, default=5)
     parser.add_argument("--stale-after-seconds", type=int, default=900)
