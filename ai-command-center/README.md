@@ -394,7 +394,7 @@ Routes :
 Démarrage après configuration des secrets sur l'hôte :
 
 ```bash
-docker compose --profile whatsapp-replies up -d --build command-center-whatsapp-reply-api
+docker compose --profile whatsapp-stack up -d --build
 ```
 
 Le service reste lié à `127.0.0.1:8093`. Tout accès distant doit passer par un
@@ -402,3 +402,5 @@ proxy HTTPS, une limitation de débit et une politique de secrets adaptée.
 L'envoi n'est jamais automatique : il faut une requête authentifiée distincte
 après l'approbation. Un résultat réseau ambigu passe en état `uncertain` et ne
 peut pas être renvoyé automatiquement.
+
+Guide de lancement Windows, scripts de démarrage/arrêt et génération du jeton propriétaire : [WHATSAPP_WINDOWS_SETUP.md](WHATSAPP_WINDOWS_SETUP.md).
