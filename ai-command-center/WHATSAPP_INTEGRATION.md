@@ -80,11 +80,15 @@ d'approbateurs de `COMMAND_CENTER_APPROVER_IDS_JSON`, et le destinataire fixe
 `WHATSAPP_ALLOWED_SENDER`. Le destinataire ne peut jamais être choisi depuis
 le texte entrant ou par le client API.
 
+Interface web : ouvrir `/` sur le service `whatsapp-replies`. Le jeton approbateur est saisi à la connexion, conservé uniquement en mémoire et jamais écrit dans le stockage navigateur. L'interface permet de consulter les brouillons traités, de les préparer pour validation, de les approuver/refuser puis de cliquer séparément pour l'envoi.
+
 Routes :
+- `GET /v1/whatsapp/inbox/processed` : lister les brouillons du numéro autorisé.
 - `POST /v1/whatsapp/replies` : créer un brouillon destiné au propriétaire.
 - `POST /v1/whatsapp/replies/from-inbox/{message_id}` : reprendre le brouillon
   d'un message entrant déjà traité par le Directeur, sans envoyer.
 - `GET /v1/whatsapp/replies/pending` : consulter les brouillons (approbateurs).
+- `GET /v1/whatsapp/replies/approved` : lister les réponses approuvées avant dispatch.
 - `POST /v1/whatsapp/replies/{reply_id}/decision` : approuver ou refuser.
 - `POST /v1/whatsapp/replies/{reply_id}/dispatch` : déclencher un envoi approuvé.
 - `GET /v1/whatsapp/replies/{reply_id}` : consulter un brouillon (approbateurs).
