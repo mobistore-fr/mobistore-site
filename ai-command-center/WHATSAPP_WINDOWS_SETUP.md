@@ -93,8 +93,19 @@ même URL pour accéder à l'interface d'approbation.
 
 **Important :** Quick Tunnels sont destinés aux tests. Leur URL change à chaque
 redémarrage, ils n'ont pas de garantie de disponibilité et ne constituent pas
-une solution de production 24 h/24. Pour une adresse stable, configure un
-Cloudflare Tunnel nommé avec un domaine que tu contrôles. Documentation :
+une solution de production 24 h/24. Ils fournissent une URL HTTPS, mais ne
+remplacent pas une protection contre les tentatives répétées ou le trafic abusif.
+L'API de validation n'intègre pas de limitation de débit applicative : garde ce
+tunnel temporaire ouvert uniquement pendant un test supervisé, puis arrête-le.
+N'utilise pas ce montage comme service public permanent.
+
+Pour une mise en service durable, configure un Cloudflare Tunnel nommé avec un
+domaine que tu contrôles, puis ajoute une protection d'accès pour l'interface et
+les routes API, ainsi qu'une limitation de débit en amont. La route webhook Meta
+doit rester accessible à Meta et continuer à vérifier sa signature ; ne bloque
+pas le webhook avec une règle d'accès destinée à l'interface. Vérifie les
+fonctions et quotas disponibles dans ton compte Cloudflare avant de choisir la
+règle. Documentation :
 https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/
 
 ## 6. Parcours de test
