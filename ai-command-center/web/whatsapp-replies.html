@@ -78,12 +78,13 @@
     $("refresh").disabled=true;
     notice("Chargement des brouillons…");
     try {
-      const [inboxData,pendingData]=await Promise.all([
+      const [inboxData,pendingData,approvedData]=await Promise.all([
         api("/v1/whatsapp/inbox/processed"),
-        api("/v1/whatsapp/replies/pending")
+        api("/v1/whatsapp/replies/pending"),
+        api("/v1/whatsapp/replies/approved")
       ]);
       renderInbox(inboxData.messages||[]);
-      renderPending(pendingData.replies||[]);
+      renderPending([...(pendingData.replies||[]),...(approvedData.replies||[])]);
       $("state").textContent="Connecté";
       $("state").style.color="#89dfba";
       notice("Données actualisées. Aucun message n'a été envoyé.","ok");
