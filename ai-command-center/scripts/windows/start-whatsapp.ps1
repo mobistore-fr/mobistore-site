@@ -25,7 +25,7 @@ $required = @(
 $missing = @()
 foreach ($key in $required) {
     $match = [regex]::Match($envContent, "(?m)^\s*" + [regex]::Escape($key) + "\s*=\s*(.+?)\s*$")
-    if (-not $match.Success -or [string]::IsNullOrWhiteSpace($match.Groups[1].Value.Trim("'\" "))) {
+    if (-not $match.Success -or [string]::IsNullOrWhiteSpace($match.Groups[1].Value.Trim([char[]]@([char]39, [char]34, [char]32)))) {
         $missing += $key
     }
 }
