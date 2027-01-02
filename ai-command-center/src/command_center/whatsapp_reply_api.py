@@ -131,7 +131,7 @@ class WhatsAppReplyAPI:
             return self._respond(start_response, "201 Created", {"reply": draft, "execution": "not_executed"})
 
         if path == "/v1/whatsapp/replies/pending" and method == "GET":
-            if not self.service.approver_ids.__contains__(principal):
+            if principal not in self.service.approver_ids:
                 return self._respond(start_response, "403 Forbidden", {"error": "approver_not_authorized"})
             try:
                 return self._respond(start_response, "200 OK", {"replies": self.service.pending()})
@@ -210,7 +210,9 @@ def create_app_from_environment() -> WhatsAppReplyAPI:
         raise ValueError("WhatsApp reply API identity configuration must be valid JSON") from exc
     if not isinstance(token_digests, dict) or not isinstance(approver_ids, list):
         raise ValueError("WhatsApp reply API expects token digests and an approver ID list")
-    if len(set(approver_ids)) != len(approver_ids) or not set(approver_ids).issubset(token_digests):
+    if (any(not isinstance(item, str) or not item.strip() for item in approver_ids)
+            or len(set(approver_ids)) != len(approver_ids)
+            or not set(approver_ids).issubset(token_digests)):
         raise ValueError("Every unique WhatsApp approver must have a configured API token")
     service = WhatsAppReplyApprovalService(
         os.environ.get("COMMAND_CENTER_DB_PATH", "data/command_center.sqlite3"),
