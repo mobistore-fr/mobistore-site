@@ -33,7 +33,7 @@ if ($missing.Count -gt 0) {
     throw ("Configuration .env incomplète : " + ($missing -join ", ") + ". Aucun secret n'a été affiché.")
 }
 
-$modelMatch = [regex]::Match($envContent, "(?m)^\\s*OLLAMA_MODEL\\s*=\\s*(.+?)\\s*$")
+$modelMatch = [regex]::Match($envContent, "(?m)^\s*OLLAMA_MODEL\s*=\s*(.+?)\s*$")
 $modelName = if ($modelMatch.Success) { $modelMatch.Groups[1].Value.Trim([char[]]@([char]39, [char]34, [char]32)) } else { "qwen2.5:3b" }
 try {
     $ollama = Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 3
