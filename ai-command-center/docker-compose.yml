@@ -114,7 +114,7 @@ services:
     container_name: mobistore-whatsapp-webhook
     restart: unless-stopped
     init: true
-    profiles: ["whatsapp"]
+    profiles: ["whatsapp", "whatsapp-stack"]
     volumes:
       - command-center-data:/app/data
     ports:
@@ -138,7 +138,7 @@ services:
     container_name: mobistore-whatsapp-reply-api
     restart: unless-stopped
     init: true
-    profiles: ["whatsapp-replies"]
+    profiles: ["whatsapp-replies", "whatsapp-stack"]
     volumes:
       - command-center-data:/app/data
     ports:
@@ -186,6 +186,22 @@ services:
     command: ["command-center-whatsapp-worker", "--poll-seconds", "5", "--stale-after-seconds", "900"]
     # Draft-only worker. Outbound replies require a separate authenticated explicit-approval flow.
     # No business actions are executed from WhatsApp messages.
+
+
+  command-center-whatsapp-proxy:
+    image: caddy:2-alpine
+    container_name: director-ai-whatsapp-proxy
+    restart: unless-stopped
+    init: true
+    profiles: ["whatsapp-stack"]
+    ports:
+      - "127.0.0.1:8088:8088"
+    volumes:
+      - ./Caddyfile.whatsapp:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - command-center-whatsapp-webhook
+      - command-center-whatsapp-reply-api
+    # Expose only through a Cloudflare Tunnel; do not bind this port publicly.
 
 volumes:
   command-center-data:
