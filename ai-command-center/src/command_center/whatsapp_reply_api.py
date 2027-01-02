@@ -186,6 +186,11 @@ class WhatsAppReplyAPI:
                     message=inbound["result"],
                     source_message_id=message_id,
                 )
+            except sqlite3.IntegrityError:
+                existing = self.service.get_by_source_message_id(message_id)
+                if existing is not None:
+                    return self._respond(start_response, "200 OK", {"reply": existing, "source_message_id": message_id, "execution": "not_executed"})
+                return self._respond(start_response, "503 Service Unavailable", {"error": "reply_storage_unavailable"})
             except sqlite3.Error:
                 return self._respond(start_response, "503 Service Unavailable", {"error": "reply_storage_unavailable"})
             return self._respond(start_response, "201 Created", {"reply": draft, "source_message_id": message_id, "execution": "not_executed"})
