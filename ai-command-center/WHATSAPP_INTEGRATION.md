@@ -8,6 +8,10 @@
 - Un worker continu opt-in peut traiter inbox → Directeur IA et enregistrer un brouillon ; l'envoi WhatsApp automatique n'est pas activé.
 - Aucun compte Meta, secret, numéro, webhook public ou hébergement permanent n'est configuré par ce dépôt.
 
+## Séparation des numéros
+
+Le numéro WhatsApp utilisé par le propriétaire pour écrire au Directeur IA est le numéro personnel autorisé (`WHATSAPP_ALLOWED_SENDER`). Le numéro qui répond est un numéro distinct enregistré dans WhatsApp Cloud API et identifié par `WHATSAPP_PHONE_NUMBER_ID`. Le téléphone personnel reste donc un simple client WhatsApp ; il n'est pas nécessaire de le convertir en WhatsApp Business. Le numéro dédié côté assistant doit être enregistré et validé dans l'environnement Meta avant tout test réel. Ne pas supposer qu'un numéro gratuit ou un compte Meta est déjà disponible.
+
 ## Variables serveur
 
 Webhook: WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_ALLOWED_SENDER, WHATSAPP_INBOX_DATABASE (facultatif), WHATSAPP_WEBHOOK_HOST et WHATSAPP_WEBHOOK_PORT.
@@ -56,7 +60,7 @@ Pour utiliser un modèle réel, l'application doit instancier explicitement `Age
 
 La commande `command-center-whatsapp-worker` surveille l'inbox SQLite et génère des brouillons avec le rôle Directeur. Elle récupère les messages restés en état `running` depuis plus de 15 minutes au démarrage, journalise uniquement les identifiants/statuts et gère un arrêt propre via SIGINT/SIGTERM. Elle n'envoie aucun message WhatsApp et ne lance aucune action externe.
 
-Variables requises : `OPENAI_API_KEY`, `OPENAI_MODEL` et `WHATSAPP_INBOX_DATABASE` pointant vers le même fichier SQLite persistant que le webhook. Exemple de lancement :
+Variables requises : `COMMAND_CENTER_MODEL_PROVIDER`, la configuration du fournisseur choisi et `WHATSAPP_INBOX_DATABASE` pointant vers le même fichier SQLite persistant que le webhook. Pour Ollama : `COMMAND_CENTER_MODEL_PROVIDER=ollama`, `OLLAMA_BASE_URL` et `OLLAMA_MODEL` ; Ollama doit être joignable depuis le conteneur. Pour OpenAI : `COMMAND_CENTER_MODEL_PROVIDER=openai`, `OPENAI_API_KEY` et `OPENAI_MODEL` (appels potentiellement facturables). Exemple de lancement :
 
     command-center-whatsapp-worker --poll-seconds 5 --stale-after-seconds 900
 
@@ -64,4 +68,4 @@ Le service Compose est protégé par le profil opt-in `whatsapp` :
 
     docker compose --profile whatsapp up -d --build command-center-whatsapp-webhook command-center-whatsapp-worker
 
-Le profil Compose fournit également le webhook sur 127.0.0.1:8080 ; un reverse proxy HTTPS doit être configuré vers ce port. Les deux services partagent le même volume SQLite. Le profil n'est pas démarré par défaut. Chaque message traité appelle le modèle OpenAI et peut entraîner des frais API distincts.
+Le profil Compose fournit également le webhook sur 127.0.0.1:8080 ; un reverse proxy HTTPS doit être configuré vers ce port. Les deux services partagent le même volume SQLite. Le profil n'est pas démarré par défaut. Chaque message traité appelle le fournisseur de modèle configuré. Avec Ollama sur un ordinateur personnel, il n'y a pas de frais par requête du fournisseur, mais l'ordinateur doit rester allumé et joignable. Avec un fournisseur API payant, chaque appel peut entraîner des frais. Un hébergement gratuit ne garantit pas un modèle IA permanent gratuit.
