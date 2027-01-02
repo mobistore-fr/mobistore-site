@@ -62,8 +62,8 @@ def run_worker(
         raise ValueError("processor must use the same WhatsAppInbox")
     if (sender is None) != (reply_recipient is None):
         raise ValueError("sender and reply_recipient must be configured together")
-    if sender is not None and not isinstance(sender, WhatsAppCloudSender):
-        raise TypeError("sender must be a WhatsAppCloudSender")
+    if sender is not None and not callable(getattr(sender, "send_text", None)):
+        raise TypeError("sender must provide send_text()")
     if reply_recipient is not None and (
         not isinstance(reply_recipient, str) or not reply_recipient.isdigit()
     ):
