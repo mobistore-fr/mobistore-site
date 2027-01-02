@@ -82,6 +82,8 @@ le texte entrant ou par le client API.
 
 Routes :
 - `POST /v1/whatsapp/replies` : créer un brouillon destiné au propriétaire.
+- `POST /v1/whatsapp/replies/from-inbox/{message_id}` : reprendre le brouillon
+  d'un message entrant déjà traité par le Directeur, sans envoyer.
 - `GET /v1/whatsapp/replies/pending` : consulter les brouillons (approbateurs).
 - `POST /v1/whatsapp/replies/{reply_id}/decision` : approuver ou refuser.
 - `POST /v1/whatsapp/replies/{reply_id}/dispatch` : déclencher un envoi approuvé.
