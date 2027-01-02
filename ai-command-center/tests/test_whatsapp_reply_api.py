@@ -4,6 +4,7 @@ import json
 
 from command_center.whatsapp_reply_api import WhatsAppReplyAPI
 from command_center.whatsapp_reply_approvals import WhatsAppReplyApprovalService
+from command_center.whatsapp_webhook import WhatsAppInbox
 
 
 class FakeSender:
@@ -22,14 +23,15 @@ def make_api(tmp_path):
         "owner": hashlib.sha256(owner.encode()).hexdigest(),
         "requester": hashlib.sha256(requester.encode()).hexdigest(),
     }
-    service = WhatsAppReplyApprovalService(
-        tmp_path / "reply-api.sqlite3", approver_ids={"owner"}
-    )
+    database = tmp_path / "reply-api.sqlite3"
+    service = WhatsAppReplyApprovalService(database, approver_ids={"owner"})
+    inbox = WhatsAppInbox(database)
     sender = FakeSender()
     api = WhatsAppReplyAPI(
         service=service,
         token_digests=tokens,
         allowed_recipient="33612345678",
+        inbox=inbox,
         sender=sender,
     )
     return api, owner, requester, sender
@@ -162,3 +164,53 @@ def test_api_rejects_malformed_approver_configuration(tmp_path):
             token_digests={},
             allowed_recipient="33612345678",
         )
+
+
+def test_processed_inbox_draft_can_be_promoted_to_approval_without_sending(tmp_path):
+    api, owner, requester, sender = make_api(tmp_path)
+    inbox = api.inbox
+    inbox.save_message(
+        message_id="wamid.from.inbox",
+        sender="33612345678",
+        message_text="Question initiale",
+    )
+    claimed = inbox.claim_next()
+    assert inbox.finish_message(claimed["id"], result="Brouillon du Directeur.")
+
+    status, result = call(
+        api, "POST", "/v1/whatsapp/replies/from-inbox/wamid.from.inbox",
+        requester, {},
+    )
+    assert status.startswith("201")
+    assert result["reply"]["message"] == "Brouillon du Directeur."
+    assert result["reply"]["recipient"] == "33612345678"
+    assert result["execution"] == "not_executed"
+    assert sender.calls == []
+
+
+def test_inbox_promotion_rejects_unprocessed_or_foreign_messages(tmp_path):
+    api, owner, requester, sender = make_api(tmp_path)
+    api.inbox.save_message(
+        message_id="wamid.pending",
+        sender="33612345678",
+        message_text="En attente",
+    )
+    status, _ = call(
+        api, "POST", "/v1/whatsapp/replies/from-inbox/wamid.pending",
+        requester, {},
+    )
+    assert status.startswith("409")
+
+    api.inbox.save_message(
+        message_id="wamid.foreign",
+        sender="33999999999",
+        message_text="Message étranger",
+    )
+    claimed = api.inbox.claim_next()
+    api.inbox.finish_message(claimed["id"], result="Réponse étrangère")
+    status, _ = call(
+        api, "POST", "/v1/whatsapp/replies/from-inbox/wamid.foreign",
+        requester, {},
+    )
+    assert status.startswith("404")
+    assert sender.calls == []
