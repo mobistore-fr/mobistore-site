@@ -9,7 +9,7 @@ Permettre au propriétaire d'écrire depuis son WhatsApp personnel à un numéro
 - Réception : le webhook valide le challenge Meta et la signature, filtre l'expéditeur autorisé et enregistre les messages dans SQLite avec déduplication.
 - Génération : le worker réclame les messages et demande une réponse au rôle Directeur via le fournisseur configuré.
 - Sortie : un client WhatsApp Cloud API existe et sait envoyer un texte sur appel explicite.
-- Sécurité : le worker actuel enregistre un brouillon ; il n'envoie pas de réponse WhatsApp.
+- Sécurité : par défaut, le worker enregistre un brouillon sans envoyer de réponse. Un mode de réponse automatique opt-in a été ajouté ; il est désactivé par défaut et ne peut répondre qu'au numéro personnel autorisé côté serveur.
 - Modèle : Ollama est pris en charge. Pour cette option, un ordinateur Windows avec Ollama doit être allumé et joignable par le serveur/worker. Le téléphone iPhone sert à converser, pas à héberger le modèle.
 - Infrastructure : aucun compte Meta, numéro dédié, secret, URL HTTPS publique ni hébergement permanent n'est provisionné par le dépôt.
 
@@ -52,8 +52,8 @@ Aucun secret ne doit être ajouté au dépôt, à une capture d'écran, à un me
 6. Tester la réception avec le numéro personnel autorisé et vérifier la déduplication.
 7. Tester la génération et lire le brouillon enregistré.
 8. Tester l'envoi sortant vers le numéro personnel avec une commande explicite et un message de test validé.
-9. Avant d'activer une réponse automatique, vérifier les règles Meta en vigueur, la fenêtre de service client, les éventuels modèles de message requis, les coûts et les mécanismes anti-boucle/anti-duplication.
-10. N'activer l'envoi automatique qu'après validation de ces contrôles et mise en place d'un coupe-circuit serveur.
+9. Vérifier les règles Meta en vigueur, la fenêtre de service client, les éventuels modèles de message requis, les coûts et les mécanismes anti-boucle/anti-duplication.
+10. Garder `WHATSAPP_AUTO_REPLY_ENABLED=false` jusqu'à la fin des tests. Pour activer les réponses, définir cette variable à `true` sur le serveur ; le worker répond uniquement à `WHATSAPP_ALLOWED_SENDER`. Pour couper les réponses, remettre la variable à `false` et redémarrer le worker.
 
 ## Critères d'acceptation
 
@@ -68,4 +68,4 @@ Aucun secret ne doit être ajouté au dépôt, à une capture d'écran, à un me
 
 ## Blocage actuel
 
-Le dépôt contient les composants logiciels, mais la connexion réelle ne peut pas être activée tant que les ressources externes ci-dessus ne sont pas configurées. Le code seul ne crée pas de numéro WhatsApp, de compte Meta, de serveur public HTTPS ni de disponibilité 24 h/24. Aucun déploiement ni message réel n'est effectué par cette checklist.
+Le dépôt contient les composants logiciels, dont un mode de réponse automatique désactivé par défaut et limité au numéro propriétaire autorisé. La connexion réelle ne peut pas être activée tant que les ressources externes ci-dessus ne sont pas configurées. Le code seul ne crée pas de numéro WhatsApp, de compte Meta, de serveur public HTTPS ni de disponibilité 24 h/24. Aucun déploiement ni message réel n'est effectué par cette checklist.
