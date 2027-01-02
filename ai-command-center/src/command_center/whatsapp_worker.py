@@ -1,6 +1,7 @@
-"""Continuous, opt-in WhatsApp inbox worker for Director draft generation.
+"""Continuous, opt-in WhatsApp inbox worker for Director replies.
 
-This worker never sends WhatsApp messages and never executes business actions.
+Draft generation is always local to the inbox. Sending is separately opt-in and
+restricted to the single configured owner number; no business actions are run.
 """
 from __future__ import annotations
 
@@ -15,10 +16,11 @@ from .agent_runtime import AgentRuntime
 from .model_gateway import ModelGateway
 from .model_providers import model_provider_from_environment
 from .whatsapp_processor import WhatsAppMessageProcessor
+from .whatsapp_sender import WhatsAppCloudSender
 from .whatsapp_webhook import WhatsAppInbox
 
 
-def build_processor_from_environment() -> tuple[WhatsAppInbox, WhatsAppMessageProcessor]:
+def build_processor_from_environment():
     database = os.environ.get("WHATSAPP_INBOX_DATABASE", "data/command_center.sqlite3")
     inbox = WhatsAppInbox(database)
     try:
@@ -28,7 +30,15 @@ def build_processor_from_environment() -> tuple[WhatsAppInbox, WhatsAppMessagePr
             "Configure the selected model provider; for free local inference use Ollama with OLLAMA_MODEL and a running local server"
         ) from exc
     processor = WhatsAppMessageProcessor(inbox, AgentRuntime(ModelGateway(provider)))
-    return inbox, processor
+    auto_reply = os.getenv("WHATSAPP_AUTO_REPLY_ENABLED", "false").strip().lower() == "true"
+    sender = None
+    recipient = None
+    if auto_reply:
+        recipient = os.getenv("WHATSAPP_ALLOWED_SENDER", "").strip()
+        if not recipient:
+            raise RuntimeError("WHATSAPP_ALLOWED_SENDER is required when automatic replies are enabled")
+        sender = WhatsAppCloudSender.from_environment()
+    return inbox, processor, sender, recipient
 
 
 def run_worker(
@@ -40,14 +50,24 @@ def run_worker(
     max_cycles: int | None = None,
     stop_event: threading.Event | None = None,
     output: TextIO | None = None,
+    sender: WhatsAppCloudSender | None = None,
+    reply_recipient: str | None = None,
 ) -> int:
-    """Process pending drafts until stopped; max_cycles supports deterministic tests."""
+    """Process pending drafts; optionally send only to the configured owner."""
     if not isinstance(inbox, WhatsAppInbox):
         raise TypeError("inbox must be a WhatsAppInbox")
     if not isinstance(processor, WhatsAppMessageProcessor):
         raise TypeError("processor must be a WhatsAppMessageProcessor")
     if processor.inbox is not inbox:
         raise ValueError("processor must use the same WhatsAppInbox")
+    if (sender is None) != (reply_recipient is None):
+        raise ValueError("sender and reply_recipient must be configured together")
+    if sender is not None and not isinstance(sender, WhatsAppCloudSender):
+        raise TypeError("sender must be a WhatsAppCloudSender")
+    if reply_recipient is not None and (
+        not isinstance(reply_recipient, str) or not reply_recipient.isdigit()
+    ):
+        raise ValueError("reply_recipient must be an international number without '+'")
     if not isinstance(poll_seconds, int) or isinstance(poll_seconds, bool) or poll_seconds < 1:
         raise ValueError("poll_seconds must be a positive integer")
     if not isinstance(stale_after_seconds, int) or isinstance(stale_after_seconds, bool) or stale_after_seconds < 1:
@@ -61,7 +81,11 @@ def run_worker(
     stream = output or sys.stdout
     stop = stop_event or threading.Event()
     recovered = inbox.requeue_stale(older_than_seconds=stale_after_seconds)
-    print(json.dumps({"event": "worker_started", "recovered_stale": recovered}), file=stream)
+    print(json.dumps({
+        "event": "worker_started",
+        "recovered_stale": recovered,
+        "automatic_replies": sender is not None,
+    }), file=stream)
     cycles = 0
     while not stop.is_set() and (max_cycles is None or cycles < max_cycles):
         result = processor.process_next()
@@ -73,6 +97,13 @@ def run_worker(
                 "message_id": result["message_id"],
                 "status": result["status"],
             }
+            if sender is not None and result["status"] == "processed":
+                try:
+                    sender.send_text(reply_recipient, result["draft"])
+                    event["reply_status"] = "sent"
+                except Exception:
+                    # The draft remains in SQLite for manual inspection/retry.
+                    event["reply_status"] = "failed"
         print(json.dumps(event, ensure_ascii=False), file=stream, flush=True)
         cycles += 1
         if max_cycles is not None and cycles >= max_cycles:
@@ -86,7 +117,7 @@ def run_worker(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="command-center-whatsapp-worker",
-        description="Process WhatsApp inbox messages into Director drafts; never sends replies.",
+        description="Process WhatsApp inbox messages into Director drafts; owner-only replies are opt-in.",
     )
     parser.add_argument("--poll-seconds", type=int, default=5)
     parser.add_argument("--stale-after-seconds", type=int, default=900)
@@ -96,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.stale_after_seconds < 1:
         parser.error("--stale-after-seconds must be at least 1")
 
-    inbox, processor = build_processor_from_environment()
+    inbox, processor, sender, recipient = build_processor_from_environment()
     stop = threading.Event()
 
     def request_stop(_signum, _frame):
@@ -109,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
         run_worker(
             inbox, processor, poll_seconds=args.poll_seconds,
             stale_after_seconds=args.stale_after_seconds, stop_event=stop,
+            sender=sender, reply_recipient=recipient,
         )
     finally:
         for sig, handler in previous.items():
