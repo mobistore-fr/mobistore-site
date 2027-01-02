@@ -71,51 +71,16 @@ def test_worker_requires_same_inbox_as_processor(tmp_path):
         run_worker(other, processor, max_cycles=1)
 
 
-class FakeSender:
-    def __init__(self, fail=False):
-        self.sent = []
-        self.fail = fail
-
-    def send_text(self, recipient, message):
-        if self.fail:
-            raise RuntimeError("private transport detail")
-        self.sent.append((recipient, message))
-        return "wamid.outbound"
-
-
-def test_worker_can_send_opt_in_reply_only_to_configured_owner(tmp_path):
-    inbox, processor = make_worker(tmp_path, "Réponse privée.")
-    inbox.save_message(message_id="wamid.reply1", sender="33612345678", message_text="Bonjour")
-    sender = FakeSender()
+def test_worker_is_draft_only_and_never_sends_messages(tmp_path):
+    inbox, processor = make_worker(tmp_path, "Réponse conservée en brouillon.")
+    inbox.save_message(message_id="wamid.draftonly", sender="33612345678", message_text="Bonjour")
     output = io.StringIO()
 
-    run_worker(
-        inbox, processor, poll_seconds=1, max_cycles=1, output=output,
-        sender=sender, reply_recipient="33612345678",
-    )
-
-    assert sender.sent == [("33612345678", "Réponse privée.")]
-    event = json.loads(output.getvalue().splitlines()[1])
-    assert event["reply_status"] == "sent"
-
-
-def test_worker_keeps_draft_when_outbound_reply_fails(tmp_path):
-    inbox, processor = make_worker(tmp_path, "Réponse conservée.")
-    inbox.save_message(message_id="wamid.reply2", sender="33612345678", message_text="Bonjour")
-    output = io.StringIO()
-
-    run_worker(
-        inbox, processor, poll_seconds=1, max_cycles=1, output=output,
-        sender=FakeSender(fail=True), reply_recipient="33612345678",
-    )
+    cycles = run_worker(inbox, processor, poll_seconds=1, max_cycles=1, output=output)
 
     event = json.loads(output.getvalue().splitlines()[1])
-    assert event["reply_status"] == "failed"
-    assert "private transport detail" not in output.getvalue()
-    assert inbox.list_messages(status="processed")[0]["result"] == "Réponse conservée."
-
-
-def test_worker_rejects_sender_without_recipient(tmp_path):
-    inbox, processor = make_worker(tmp_path)
-    with pytest.raises(ValueError, match="configured together"):
-        run_worker(inbox, processor, sender=FakeSender(), max_cycles=1)
+    assert cycles == 1
+    assert event["status"] == "processed"
+    assert "reply_status" not in event
+    assert event["message_id"] == "wamid.draftonly"
+    assert inbox.list_messages(status="processed")[0]["result"] == "Réponse conservée en brouillon."
