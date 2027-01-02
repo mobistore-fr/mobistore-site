@@ -17,9 +17,10 @@ Configurer côté serveur uniquement:
 - `COMMAND_CENTER_API_TOKEN`: secret aléatoire d'au moins 32 caractères pour le propriétaire local historique (facultatif si la table multi-principaux est configurée).\n- `COMMAND_CENTER_API_TOKENS_JSON`: facultatif, objet JSON `principal_id: sha256_digest`, avec un digest SHA-256 hexadécimal minuscule de 64 caractères pour chaque token aléatoire (au moins 32 caractères d'entropie). L'API ne conserve que les digests et compare les empreintes en temps constant. Pour révoquer ou renouveler un token, retirer ou remplacer son digest dans la configuration serveur puis redémarrer le service. Les tokens bruts ne doivent jamais être stockés dans ce JSON, Git ou un frontend. Si les deux variables sont utilisées, le token historique correspond à `local-owner`.
 - `COMMAND_CENTER_API_HOST=127.0.0.1`
 - `COMMAND_CENTER_API_PORT=8090`
-- `OPENAI_API_KEY` et `OPENAI_MODEL` pour activer le modèle réel.
+- `COMMAND_CENTER_MODEL_PROVIDER=ollama` pour utiliser un modèle local gratuit, avec `OLLAMA_BASE_URL` (par défaut `http://127.0.0.1:11434`) et `OLLAMA_MODEL` (par défaut `qwen2.5:3b`) ; Ollama doit être installé et démarré sur la machine.
+- Ou `COMMAND_CENTER_MODEL_PROVIDER=openai` avec `OPENAI_API_KEY` et `OPENAI_MODEL` pour utiliser l'API payante.
 
-Le service refuse de démarrer si aucun token API valide ou si les paramètres du fournisseur OpenAI sont absents. Ne jamais déposer ces secrets dans Git, le frontend, une capture publique ou une conversation.
+Le service refuse de démarrer si aucun token API valide ou si le fournisseur choisi n'est pas correctement configuré. Ne jamais déposer ces secrets dans Git, le frontend, une capture publique ou une conversation.
 
 Lancer après installation du paquet:
 
@@ -40,12 +41,12 @@ Cette documentation ne crée pas le GPT, ne crée pas de conversation dédiée e
 
 ## Coûts et sécurité
 
-Chaque appel avec OpenAI activé peut entraîner des coûts API selon le modèle et le compte. L'API renvoie uniquement un brouillon. Les achats, paiements, publications, emails externes, suppressions, changements d'accès et engagements contractuels restent soumis à une approbation explicite par un canal de confiance. Le contenu utilisateur est traité comme donnée non fiable.
+Avec Ollama local, l'inférence ne facture pas d'API, mais nécessite un ordinateur compatible, de l'électricité et des ressources mémoire/CPU/GPU. Avec OpenAI, chaque appel peut entraîner des coûts API. L'API renvoie uniquement un brouillon. Les achats, paiements, publications, emails externes, suppressions, changements d'accès et engagements contractuels restent soumis à une approbation explicite par un canal de confiance. Le contenu utilisateur est traité comme donnée non fiable.
 
 
 ## Démarrage Docker en production
 
-Après avoir créé un fichier `.env` non versionné sur l'hôte avec `COMMAND_CENTER_API_TOKEN` (au moins 32 caractères), `OPENAI_API_KEY` et `OPENAI_MODEL` :
+Après avoir créé un fichier `.env` non versionné sur l'hôte avec `COMMAND_CENTER_API_TOKEN` (au moins 32 caractères), `COMMAND_CENTER_MODEL_PROVIDER=ollama`, `OLLAMA_MODEL` et Ollama démarré localement (ou `COMMAND_CENTER_MODEL_PROVIDER=openai` avec `OPENAI_API_KEY` et `OPENAI_MODEL`) :
 
     docker compose --profile director-api up -d --build command-center-director-api
 
