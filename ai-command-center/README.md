@@ -37,9 +37,10 @@ Cette option évite les frais d'API, mais elle n'est pas sans contraintes : le P
 - `engine.py` : exécution des handlers autorisés et capture des erreurs.
 - `coordinator.py` : liaison entre exécution des missions, historique et traitement de la file.
 - `dashboard.py` : instantané de supervision en lecture seule (volumes, statuts et missions récentes).
-- `readiness.py` : diagnostics locaux non intrusifs et contrôle de présence des identifiants Notion.
+- `readiness.py` : diagnostics locaux non intrusifs et contrôle de configuration des fournisseurs de modèle et des identifiants Notion.
 - `model_gateway.py` : contrat indépendant du fournisseur de modèle et adaptateur simulé pour les tests.
 - `openai_provider.py` : adaptateur OpenAI Responses API, configuré uniquement par variables d'environnement.
+- `model_providers.py` : adaptateur Ollama et sélection explicite du fournisseur de modèle.
 - `agent_runtime.py` : routage des sept rôles spécialisés vers le gateway de modèle.
 - `whatsapp_webhook.py` : vérification Meta et réception sécurisée de messages texte dans une inbox SQLite.
 - `director_api.py` : API Bearer-authentifiée pour le Directeur et la consultation coordonnée de six rôles spécialisés au maximum ; réponses d'analyse uniquement, aucune action externe.
@@ -103,7 +104,7 @@ déclenche aucune mission.
 
 ## Tableau de bord et consultation des spécialistes
 
-Le service `command-center-dashboard-api` (profil Docker `dashboard-api`) sert l'interface `web/dashboard.html` et expose un instantané opérationnel protégé par jeton Bearer. L'interface permet aussi de consulter un à six spécialistes via `POST /v1/agents/consult`. Cette consultation appelle le fournisseur OpenAI configuré sur le serveur (`OPENAI_API_KEY` et `OPENAI_MODEL`) et peut entraîner des coûts API.
+Le service `command-center-dashboard-api` (profil Docker `dashboard-api`) sert l'interface `web/dashboard.html` et expose un instantané opérationnel protégé par jeton Bearer. L'interface permet aussi de consulter un à six spécialistes via `POST /v1/agents/consult`. Les consultations utilisent le fournisseur choisi par `COMMAND_CENTER_MODEL_PROVIDER` : Ollama local par défaut dans Docker Compose, ou OpenAI si explicitement sélectionné. Ollama n'entraîne pas de frais d'API, mais le PC hôte doit rester allumé et joignable ; OpenAI peut entraîner des coûts selon le modèle et le compte.
 
 Les consultations sont des analyses uniquement : elles ne créent pas de mission, ne modifient pas la file, n'approuvent aucune demande et n'exécutent aucune action externe. Le jeton de supervision est conservé en mémoire dans la page et n'est pas stocké dans le navigateur. Le service reste limité à l'interface de supervision et aux principaux explicitement autorisés. Le contrat est décrit dans `openapi/dashboard-api.yaml`.
 
@@ -114,22 +115,23 @@ d'exécution ou dans les secrets GitHub Actions. Sans ce secret, le workflow
 indique explicitement que la synchronisation est ignorée. Le connecteur Notion
 de ChatGPT ne transmet pas automatiquement son accès au runner GitHub.
 
-Voir [NOTION_INTEGRATION.md](NOTION_INTEGRATION.md) et
-[CLOUD_SETUP.md](CLOUD_SETUP.md) avant toute activation.
+Voir [`NOTION_INTEGRATION.md`](NOTION_INTEGRATION.md) et
+[`CLOUD_SETUP.md`](CLOUD_SETUP.md) avant toute activation.
 
 ## Diagnostic de disponibilité
 
 Le diagnostic vérifie les composants locaux et signale l'absence éventuelle de
 `NOTION_API_KEY` sans afficher sa valeur et sans effectuer d'appel réseau.
-L'absence de ce secret est signalée comme une intégration optionnelle non prête,
-pas comme une panne du socle local.
+Il vérifie également la configuration du fournisseur sélectionné (Ollama ou
+OpenAI), sans tester la disponibilité réseau du modèle. L'absence de Notion
+reste une intégration optionnelle non prête, pas une panne du socle local.
 
 ## Contrat de connexion aux modèles IA
 
 `ModelGateway` définit une interface commune pour les fournisseurs de modèles.
-Un adaptateur simulé permet de tester les échanges sans réseau ; l'adaptateur
-OpenAI est disponible mais reste inactif tant que les variables d'environnement
-ne sont pas configurées. Les clés restent hors du dépôt.
+Un adaptateur simulé permet de tester les échanges sans réseau ; les adaptateurs
+Ollama et OpenAI sont sélectionnés par `COMMAND_CENTER_MODEL_PROVIDER`. Les
+identifiants OpenAI restent hors du dépôt.
 
 ## Routage des agents spécialisés
 
@@ -177,10 +179,10 @@ dédiée `notion_snapshots`, distincte de l'historique des missions.
 ## Activer le fournisseur OpenAI (facultatif)
 
 Le fournisseur lit `OPENAI_API_KEY` et `OPENAI_MODEL` depuis l'environnement.
-Un appel réel n'a lieu que lorsque `invoke()` est exécuté avec des identifiants
-et un modèle configurés. Il peut générer des coûts API selon le compte et le
-modèle choisis. Le worker de file par défaut ne déclenche pas automatiquement
-des appels IA.
+Un appel réel n'a lieu que lorsque `COMMAND_CENTER_MODEL_PROVIDER=openai` est
+sélectionné et que les identifiants et le modèle sont configurés. Il peut
+générer des coûts API selon le compte et le modèle choisis. Le worker de file
+par défaut ne déclenche pas automatiquement des appels IA.
 
 ## Webhook WhatsApp — état de préparation
 
@@ -211,13 +213,11 @@ peut être appelé explicitement pour obtenir et stocker un brouillon du Directe
 le client `WhatsAppCloudSender` permet un envoi uniquement sur appel explicite.
 Le worker continu `command-center-whatsapp-worker` est disponible séparément et reste opt-in (profil Docker Compose `whatsapp`). Il produit uniquement des brouillons ; il n'envoie aucune réponse WhatsApp.
 
-Voir [WHATSAPP_INTEGRATION.md](WHATSAPP_INTEGRATION.md) pour le plan complet.
-
+Voir [`WHATSAPP_INTEGRATION.md`](WHATSAPP_INTEGRATION.md) pour le plan complet.
 
 ## Envoi WhatsApp sortant
 
-Le module whatsapp_sender fournit un client minimal WhatsApp Cloud API. Il n'envoie rien automatiquement : un appel explicite à WhatsAppCloudSender.send_text() est nécessaire. Les paramètres WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID et WHATSAPP_GRAPH_API_VERSION restent côté serveur. Les tests simulent l'API et n'envoient aucun message réel. Le traitement de l'inbox vers le Directeur est disponible via `WhatsAppMessageProcessor` et peut tourner en continu avec le worker opt-in `command-center-whatsapp-worker`. Aucun envoi de réponse n'est automatique.
-
+Le module `whatsapp_sender` fournit un client minimal WhatsApp Cloud API. Il n'envoie rien automatiquement : un appel explicite à `WhatsAppCloudSender.send_text()` est nécessaire. Les paramètres `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` et `WHATSAPP_GRAPH_API_VERSION` restent côté serveur. Les tests simulent l'API et n'envoient aucun message réel. Le traitement de l'inbox vers le Directeur est disponible via `WhatsAppMessageProcessor` et peut tourner en continu avec le worker opt-in `command-center-whatsapp-worker`. Aucun envoi de réponse n'est automatique.
 
 ## Traitement contrôlé de l'inbox WhatsApp
 
@@ -228,30 +228,30 @@ Exemple d'utilisation locale avec un fournisseur déjà configuré :
 ```python
 from command_center.agent_runtime import AgentRuntime
 from command_center.model_gateway import ModelGateway
-from command_center.openai_provider import OpenAIResponsesProvider
+from command_center.model_providers import model_provider_from_environment
 from command_center.whatsapp_webhook import WhatsAppInbox
 from command_center.whatsapp_processor import WhatsAppMessageProcessor
 
 inbox = WhatsAppInbox("data/command_center.sqlite3")
-runtime = AgentRuntime(ModelGateway(OpenAIResponsesProvider()))
+runtime = AgentRuntime(ModelGateway(model_provider_from_environment()))
 processor = WhatsAppMessageProcessor(inbox, runtime)
 result = processor.process_next()
 print(result)
 ```
 
-Cet exemple déclenche un appel réel au fournisseur OpenAI si les variables d'environnement sont présentes et peut entraîner des coûts API. Les tests utilisent un fournisseur simulé. Le processeur ne répond pas automatiquement sur WhatsApp.
-
+Cet exemple utilise le fournisseur choisi dans l'environnement : Ollama local
+sans frais d'API, ou OpenAI avec les coûts éventuels associés. Le processeur ne
+répond pas automatiquement sur WhatsApp.
 
 ## API sécurisée du Directeur IA
 
-Le module `director_api.py` expose un endpoint Bearer-authentifié `POST /v1/director/message`. Il transmet le texte au rôle Directeur via le runtime et renvoie un brouillon, sans outil ni action externe. Le service exige `COMMAND_CENTER_API_TOKEN`, `OPENAI_API_KEY` et `OPENAI_MODEL` pour démarrer. Le serveur intégré est réservé au développement local : la production doit utiliser un serveur adapté derrière HTTPS. Le schéma OpenAPI préparatoire pour une GPT Action se trouve dans `openapi/director-api.yaml`. Le profil Docker `director-api` utilise Gunicorn et n'expose le port 8090 qu'en loopback ; un reverse proxy HTTPS et une limitation de débit restent obligatoires. Voir `DIRECTOR_API.md` et `CLOUD_SETUP.md` pour la configuration.
-
+Le module `director_api.py` expose un endpoint Bearer-authentifié `POST /v1/director/message`. Il transmet le texte au rôle Directeur via le runtime et renvoie un brouillon, sans outil ni action externe. Le service exige `COMMAND_CENTER_API_TOKEN` ou `COMMAND_CENTER_API_TOKENS_JSON`, ainsi que la configuration du fournisseur de modèle sélectionné. Le serveur intégré est réservé au développement local : la production doit utiliser un serveur adapté derrière HTTPS. Le schéma OpenAPI préparatoire pour une GPT Action se trouve dans `openapi/director-api.yaml`. Le profil Docker `director-api` utilise Gunicorn et n'expose le port 8090 qu'en loopback ; un reverse proxy HTTPS et une limitation de débit restent obligatoires. Voir `DIRECTOR_API.md` et `CLOUD_SETUP.md` pour la configuration.
 
 ## Worker permanent du Directeur WhatsApp (opt-in)
 
 Le worker `command-center-whatsapp-worker` surveille l'inbox SQLite, traite les messages en attente avec le rôle Directeur et enregistre les brouillons. Il récupère au démarrage les traitements abandonnés depuis plus de 15 minutes, journalise uniquement les identifiants et statuts (jamais le texte privé), et s'arrête proprement sur SIGINT/SIGTERM. Il ne répond jamais aux contacts et ne lance aucune action externe.
 
-Configuration requise côté hôte : `OPENAI_API_KEY`, `OPENAI_MODEL` et le même chemin de base SQLite persistant que le webhook WhatsApp. Le modèle est appelé pour chaque message traité et peut entraîner des coûts API.
+Configuration requise côté hôte : `COMMAND_CENTER_MODEL_PROVIDER=ollama`, `OLLAMA_MODEL` et `OLLAMA_BASE_URL` (ou les identifiants OpenAI si ce fournisseur est explicitement choisi), ainsi que le même chemin de base SQLite persistant que le webhook WhatsApp. Le modèle est appelé pour chaque message traité. Avec Ollama, le PC hôte doit rester allumé et joignable ; avec OpenAI, des coûts API peuvent s'appliquer.
 
 Lancement direct après installation :
 
@@ -268,7 +268,6 @@ docker compose logs -f command-center-whatsapp-worker
 
 Le profil démarre le webhook et le worker sur le même volume SQLite. Le webhook écoute sur le port hôte 127.0.0.1:8080 : un reverse proxy HTTPS public doit acheminer les requêtes Meta vers ce port. Le profil ne crée pas le compte Meta et n'active aucun envoi sortant. Ne pas lancer avant d'avoir configuré les secrets côté hôte et vérifié le partage du volume de données.
 
-
 ## Préparation de déploiement de l'API
 
 L'image Docker installe Gunicorn via l'extra facultatif `production`. Le service API est isolé dans le profil Compose `director-api` et n'est pas lancé par défaut. Après configuration des secrets dans le fichier `.env` local de l'hôte (jamais commité) :
@@ -279,13 +278,11 @@ docker compose --profile director-api up -d --build command-center-director-api
 
 Le port hôte `127.0.0.1:8090` doit rester privé et être desservi par un reverse proxy HTTPS avec limitation de débit. La préparation du code ne réserve aucun hébergement, domaine ou certificat et ne garantit pas un fonctionnement 24 h/24.
 
-
 ## Option d'hébergement sans VM : Cloudflare Workers
 
 Une version légère de l'API du Directeur est disponible dans `cloudflare/worker/`. Elle permet d'exposer le point d'entrée HTTPS sans serveur à maintenir. Lire `DIRECTOR_API.md` et `CLOUD_SETUP.md` avant déploiement.
 
 Cette version ne remplace pas encore les workers Python permanents, SQLite ni WhatsApp. Le plan Cloudflare gratuit a des quotas ; les appels au modèle OpenAI peuvent entraîner des coûts distincts. Aucun déploiement ni secret n'est configuré automatiquement.
-
 
 ## API d'approbation humaine
 
@@ -327,7 +324,6 @@ Le conteneur utilise le volume SQLite partagé avec le centre de commande et n'e
 
 **Important :** cette API enregistre et expose les décisions, mais ne déclenche jamais une mission. Les réponses indiquent `execution: not_executed`. L'approbation ne constitue pas encore une autorisation d'exécution. Ne pas exposer le service publiquement avant d'avoir configuré TLS, rate limiting, secrets serveur, contrôle des journaux et sauvegardes SQLite.
 
-
 ## API de supervision en lecture seule
 
 Le module `dashboard_api.py` expose un instantané opérationnel via `GET /v1/dashboard` : sept rôles configurés, volumes de missions par statut, file d'attente, missions récentes et dernières synchronisations Notion. Il ne propose aucun endpoint d'écriture ou d'exécution. L'accès exige un jeton Bearer valide et un principal présent dans `COMMAND_CENTER_DASHBOARD_IDS_JSON`, lui-même obligatoirement défini dans `COMMAND_CENTER_API_TOKENS_JSON`.
@@ -355,13 +351,11 @@ docker compose logs -f command-center-dashboard-api
 
 Le service est limité à `127.0.0.1:8092`, partage le volume SQLite et doit rester derrière un proxy HTTPS et une limitation de débit si un accès distant est ajouté. La réponse est une photographie de l'état stocké, pas un flux temps réel.
 
-
-Documentation du tableau de bord web, de sa configuration et de son démarrage : [DASHBOARD.md](DASHBOARD.md).
-
+Documentation du tableau de bord web, de sa configuration et de son démarrage : [`DASHBOARD.md`](DASHBOARD.md).
 
 ## Consultation coordonnée des agents
 
-Le Directeur API propose `POST /v1/agents/consult` pour interroger plusieurs rôles spécialisés dans une même requête. Le plan complet est validé avant tout appel, les rôles sont uniques et le nombre d'affectations est limité à six. Les agents répondent séquentiellement via le fournisseur configuré. Cette consultation ne crée pas de mission, ne modifie pas la file, ne demande pas d'approbation et n'exécute aucune action externe. Voir [DIRECTOR_API.md](DIRECTOR_API.md) et [openapi/director-api.yaml](openapi/director-api.yaml).
+Le Directeur API propose `POST /v1/agents/consult` pour interroger plusieurs rôles spécialisés dans une même requête. Le plan complet est validé avant tout appel, les rôles sont uniques et le nombre d'affectations est limité à six. Les agents répondent séquentiellement via le fournisseur configuré. Cette consultation ne crée pas de mission, ne modifie pas la file, ne demande pas d'approbation et n'exécute aucune action externe. Voir [`DIRECTOR_API.md`](DIRECTOR_API.md) et [`openapi/director-api.yaml`](openapi/director-api.yaml).
 
 ## API de réponse WhatsApp avec approbation explicite
 
@@ -408,4 +402,4 @@ L'envoi n'est jamais automatique : il faut une requête authentifiée distincte
 après l'approbation. Un résultat réseau ambigu passe en état `uncertain` et ne
 peut pas être renvoyé automatiquement.
 
-Guide de lancement Windows, scripts de démarrage/arrêt et génération du jeton propriétaire : [WHATSAPP_WINDOWS_SETUP.md](WHATSAPP_WINDOWS_SETUP.md). Détails : [WHATSAPP_REPLY_SECURITY.md](WHATSAPP_REPLY_SECURITY.md).
+Guide de lancement Windows, scripts de démarrage/arrêt et génération du jeton propriétaire : [`WHATSAPP_WINDOWS_SETUP.md`](WHATSAPP_WINDOWS_SETUP.md). Détails : [`WHATSAPP_REPLY_SECURITY.md`](WHATSAPP_REPLY_SECURITY.md).
