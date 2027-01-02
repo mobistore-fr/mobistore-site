@@ -210,6 +210,14 @@ class WhatsAppReplyAPI:
             except sqlite3.Error:
                 return self._respond(start_response, "503 Service Unavailable", {"error": "inbox_storage_unavailable"})
 
+        if path == "/v1/whatsapp/replies/approved" and method == "GET":
+            if principal not in self.service.approver_ids:
+                return self._respond(start_response, "403 Forbidden", {"error": "approver_not_authorized"})
+            try:
+                return self._respond(start_response, "200 OK", {"replies": self.service.approved()})
+            except sqlite3.Error:
+                return self._respond(start_response, "503 Service Unavailable", {"error": "reply_storage_unavailable"})
+
         if path == "/v1/whatsapp/replies/pending" and method == "GET":
             if principal not in self.service.approver_ids:
                 return self._respond(start_response, "403 Forbidden", {"error": "approver_not_authorized"})
