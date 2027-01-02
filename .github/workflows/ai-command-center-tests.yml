@@ -35,6 +35,8 @@ jobs:
         run: python -m pytest -q
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
+      - name: Validate WhatsApp Caddy proxy configuration
+        run: docker run --rm -v "$PWD/Caddyfile.whatsapp:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Validate Windows PowerShell scripts
         shell: pwsh
         run: |
