@@ -1,5 +1,9 @@
 :8088 {
-    @meta_webhook path /webhooks/whatsapp
-    reverse_proxy @meta_webhook command-center-whatsapp-webhook:8080
-    reverse_proxy command-center-whatsapp-reply-api:8093
+    handle /webhooks/whatsapp {
+        reverse_proxy command-center-whatsapp-webhook:8080
+    }
+
+    handle {
+        reverse_proxy command-center-whatsapp-reply-api:8093
+    }
 }
