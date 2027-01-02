@@ -35,7 +35,7 @@
   <section class="panel">
     <div class="row">
       <div class="field"><label for="token">Jeton Bearer d'un approbateur autorisé</label><input id="token" type="password" autocomplete="off" placeholder="Jeton d'accès"></div>
-      <button id="connect">Se connecter</button><button id="refresh" class="secondary" disabled>Actualiser</button>
+      <button id="connect">Se connecter</button><button id="refresh" class="secondary" disabled>Actualiser</button><button id="disconnect" class="danger" disabled>Déconnexion</button>
     </div>
     <div class="notice" id="notice">Le jeton reste en mémoire uniquement et n'est pas enregistré dans le navigateur.</div>
   </section>
@@ -86,11 +86,13 @@
       renderInbox(inboxData.messages||[]);
       renderPending([...(pendingData.replies||[]),...(approvedData.replies||[])]);
       $("state").textContent="Connecté";
+      $("disconnect").disabled=false;
       $("state").style.color="#89dfba";
       notice("Données actualisées. Aucun message n'a été envoyé.","ok");
     } catch(error) {
       notice(error.message||"Erreur de connexion.","error");
       $("state").textContent="Erreur";
+      $("disconnect").disabled=false;
     } finally { $("refresh").disabled=false; }
   }
   function renderInbox(items) {
@@ -138,6 +140,19 @@
   }
   $("connect").addEventListener("click",()=>{bearer=$("token").value.trim();refresh();});
   $("refresh").addEventListener("click",refresh);
+  $("disconnect").addEventListener("click",()=>{
+    bearer="";
+    $("token").value="";
+    $("refresh").disabled=true;
+    $("disconnect").disabled=true;
+    $("state").textContent="Déconnecté";
+    $("state").style.color="";
+    $("inbox").replaceChildren(el("div","empty","Connecte-toi pour charger les brouillons."));
+    $("pending").replaceChildren(el("div","empty","Aucune donnée chargée."));
+    $("inbox-count").textContent="—";
+    $("pending-count").textContent="—";
+    notice("Session fermée. Le jeton a été effacé de la page.");
+  });
   $("token").addEventListener("keydown",event=>{if(event.key==="Enter")$("connect").click();});
 })();
 </script>
