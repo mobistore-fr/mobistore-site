@@ -68,6 +68,15 @@ paths:
           description: Inbox message not found or sender is not the configured owner
         "409":
           description: Inbox message is not processed yet
+  /v1/whatsapp/replies/approved:
+    get:
+      summary: List approved replies awaiting dispatch
+      description: Approver principals only. Listing does not send messages.
+      responses:
+        "200":
+          description: Approved reply drafts ready for explicit dispatch
+        "403":
+          description: Approver identity required
   /v1/whatsapp/replies/pending:
     get:
       summary: List pending replies
