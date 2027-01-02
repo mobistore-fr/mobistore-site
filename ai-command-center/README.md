@@ -372,13 +372,18 @@ jetons Bearer dans `COMMAND_CENTER_API_TOKENS_JSON`, les principaux autorisés
 dans `COMMAND_CENTER_APPROVER_IDS_JSON`, le destinataire propriétaire fixe dans
 `WHATSAPP_ALLOWED_SENDER` et les identifiants Cloud API Meta.
 
+Interface web : ouvrir `/` sur le service `whatsapp-replies`, saisir un jeton approbateur et traiter les brouillons depuis le navigateur. Le jeton reste en mémoire et l'interface sépare l'approbation du bouton d'envoi.
+
 Routes :
+- `GET /v1/whatsapp/inbox/processed` : afficher les brouillons générés pour le numéro propriétaire.
 - `POST /v1/whatsapp/replies` : enregistrer un brouillon ; le destinataire est
   fixé côté serveur et ne peut pas être choisi par le client.
 - `POST /v1/whatsapp/replies/from-inbox/{message_id}` : transformer le brouillon
   d'un message entrant déjà traité en demande d'approbation, sans envoyer.
 - `GET /v1/whatsapp/replies/pending` : consulter les brouillons en attente
   (approbateurs uniquement).
+- `GET /v1/whatsapp/replies/approved` : consulter les réponses approuvées
+  qui attendent encore le clic d'envoi.
 - `POST /v1/whatsapp/replies/{reply_id}/decision` : approuver ou refuser
   explicitement le texte exact.
 - `POST /v1/whatsapp/replies/{reply_id}/dispatch` : envoyer un brouillon
