@@ -187,6 +187,26 @@ class WhatsAppReplyApprovalService:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def approved(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        self.reconcile_stale_sending()
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                "UPDATE whatsapp_reply_approvals SET status='expired' WHERE status='approved' AND expires_at <= ?",
+                (now,),
+            )
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT reply_id, recipient, message, status, created_at, expires_at
+                   FROM whatsapp_reply_approvals WHERE status='approved'
+                   ORDER BY decided_at LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
     def get_by_source_message_id(self, source_message_id: str) -> dict[str, Any] | None:
         if not isinstance(source_message_id, str) or not source_message_id.strip() or len(source_message_id) > 256:
             raise ValueError("source_message_id must be a non-empty string of at most 256 characters")
