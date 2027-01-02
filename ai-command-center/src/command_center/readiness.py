@@ -28,7 +28,7 @@ def build_readiness_report(
     *,
     environ: Mapping[str, str] | None = None,
 ) -> ReadinessReport:
-    """Check local wiring and credential presence without making network calls."""
+    """Check local wiring and provider configuration without making network calls."""
     if not isinstance(engine, MissionEngine):
         raise TypeError("engine must be a MissionEngine")
     if not isinstance(store, MissionStore):
@@ -71,16 +71,34 @@ def build_readiness_report(
         else "Notion sync is unavailable until NOTION_API_KEY is configured.",
     ))
 
-    model_configured = bool(
-        environment.get("OPENAI_API_KEY", "").strip()
-        and environment.get("OPENAI_MODEL", "").strip()
-    )
+    provider = environment.get("COMMAND_CENTER_MODEL_PROVIDER", "openai").strip().lower()
+    if provider == "ollama":
+        model_configured = bool(
+            environment.get("OLLAMA_MODEL", "qwen2.5:3b").strip()
+            and environment.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip()
+        )
+        model_detail = (
+            "Ollama provider settings are configured; network availability is not checked."
+            if model_configured else
+            "Ollama requires a non-empty OLLAMA_MODEL and OLLAMA_BASE_URL."
+        )
+    elif provider == "openai":
+        model_configured = bool(
+            environment.get("OPENAI_API_KEY", "").strip()
+            and environment.get("OPENAI_MODEL", "").strip()
+        )
+        model_detail = (
+            "OpenAI provider settings are configured; network availability is not checked."
+            if model_configured else
+            "OpenAI requires OPENAI_API_KEY and OPENAI_MODEL."
+        )
+    else:
+        model_configured = False
+        model_detail = "COMMAND_CENTER_MODEL_PROVIDER must be 'ollama' or 'openai'."
+
     checks.append(ReadinessCheck(
-        "model_provider",
-        model_configured,
-        False,
-        "OpenAI provider is configured." if model_configured
-        else "Live model calls require OPENAI_API_KEY and OPENAI_MODEL.",
+        "model_provider", model_configured, False,
+        f"{provider or 'unset'}: {model_detail}",
     ))
 
     required_ready = all(check.ready for check in checks if check.required)
