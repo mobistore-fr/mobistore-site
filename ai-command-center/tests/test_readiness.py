@@ -40,15 +40,61 @@ def test_readiness_rejects_invalid_components(tmp_path):
         raise AssertionError("invalid engine should be rejected")
 
 
-def test_readiness_detects_model_provider_configuration(tmp_path):
-    store = MissionStore(tmp_path / "model-readiness.sqlite3")
+def test_readiness_detects_openai_provider_configuration_without_exposing_secret(tmp_path):
+    secret = "not-a-real-api-key"
     report = build_readiness_report(
         MissionEngine(),
-        store,
-        environ={"OPENAI_API_KEY": "secret", "OPENAI_MODEL": "model-name"},
+        MissionStore(tmp_path / "model-readiness.sqlite3"),
+        environ={
+            "COMMAND_CENTER_MODEL_PROVIDER": "openai",
+            "OPENAI_API_KEY": secret,
+            "OPENAI_MODEL": "model-name",
+        },
     )
 
     model_check = next(check for check in report.checks if check.name == "model_provider")
     assert model_check.ready is True
     assert model_check.required is False
-    assert "secret" not in repr(report)
+    assert "OpenAI provider settings are configured" in model_check.detail
+    assert secret not in repr(report)
+
+
+def test_readiness_supports_defaulted_ollama_configuration(tmp_path):
+    report = build_readiness_report(
+        MissionEngine(),
+        MissionStore(tmp_path / "ollama-readiness.sqlite3"),
+        environ={"COMMAND_CENTER_MODEL_PROVIDER": "ollama"},
+    )
+
+    model_check = next(check for check in report.checks if check.name == "model_provider")
+    assert model_check.ready is True
+    assert "Ollama provider settings are configured" in model_check.detail
+    assert "network availability is not checked" in model_check.detail
+
+
+def test_readiness_detects_incomplete_ollama_configuration(tmp_path):
+    report = build_readiness_report(
+        MissionEngine(),
+        MissionStore(tmp_path / "ollama-incomplete.sqlite3"),
+        environ={
+            "COMMAND_CENTER_MODEL_PROVIDER": "ollama",
+            "OLLAMA_MODEL": "",
+            "OLLAMA_BASE_URL": "http://127.0.0.1:11434",
+        },
+    )
+
+    model_check = next(check for check in report.checks if check.name == "model_provider")
+    assert model_check.ready is False
+    assert "OLLAMA_MODEL" in model_check.detail
+
+
+def test_readiness_rejects_unknown_model_provider(tmp_path):
+    report = build_readiness_report(
+        MissionEngine(),
+        MissionStore(tmp_path / "unknown-provider.sqlite3"),
+        environ={"COMMAND_CENTER_MODEL_PROVIDER": "unknown"},
+    )
+
+    model_check = next(check for check in report.checks if check.name == "model_provider")
+    assert model_check.ready is False
+    assert "must be 'ollama' or 'openai'" in model_check.detail
