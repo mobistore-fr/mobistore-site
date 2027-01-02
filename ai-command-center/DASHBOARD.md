@@ -13,6 +13,10 @@ L'interface web `web/dashboard.html` est servie par l'API de supervision à la r
 
 La supervision des missions et approbations reste en lecture seule. Le panneau spécialiste déclenche uniquement des appels au fournisseur de modèle configuré côté serveur ; il ne crée pas de mission, ne prend pas de décision d'approbation et n'exécute aucune action externe. Les appels au modèle peuvent être facturés.
 
+## Modèle IA gratuit en local
+
+Pour éviter toute facturation d'API, configure `COMMAND_CENTER_MODEL_PROVIDER=ollama` et démarre Ollama sur l'ordinateur hôte. Valeurs proposées : `OLLAMA_MODEL=qwen2.5:3b` et `OLLAMA_BASE_URL=http://127.0.0.1:11434` en exécution Python directe. Avec Docker, le Compose utilise `http://host.docker.internal:11434` pour joindre Ollama sur l'hôte. Installer Ollama et télécharger le modèle reste nécessaire ; la vitesse dépend du matériel. Aucun appel OpenAI n'est fait lorsque le fournisseur Ollama est sélectionné. Ne pas exposer le port Ollama sur Internet.
+
 ## Démarrage local
 
 Depuis le dossier `ai-command-center` :
