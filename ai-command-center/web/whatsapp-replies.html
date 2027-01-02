@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Directeur IA · Réponses WhatsApp</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#eef2ff;background:#0b1020}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% -10%,#24345b 0,transparent 36%),#0b1020}
+    main{max-width:980px;margin:auto;padding:26px 16px 54px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+    h1{font-size:clamp(22px,4vw,30px);margin:0}.sub{color:#9baac7;font-size:13px;margin-top:5px}
+    .panel{background:#111a2d;border:1px solid #263451;border-radius:17px;padding:18px;margin:14px 0}
+    .row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.field{display:grid;gap:7px;flex:1;min-width:220px}
+    label{font-size:12px;color:#aab8d5}input{width:100%;padding:12px;border:1px solid #334463;border-radius:10px;background:#0b1325;color:#fff;font:inherit}
+    button{border:0;border-radius:10px;padding:11px 14px;background:#8798ff;color:#081024;font-weight:750;cursor:pointer;font:inherit}
+    button.secondary{background:#263653;color:#e3eaff}button.danger{background:#4b2938;color:#ffdce3}button:disabled{opacity:.5;cursor:wait}
+    .notice{font-size:13px;color:#aab8d5;margin:12px 0;min-height:18px}.error{color:#ff9eaa}.ok{color:#89dfba}
+    h2{font-size:17px;margin:4px 0 12px}.muted{color:#8e9fbe;font-size:12px}
+    .item{border:1px solid #2b3a57;background:#0d1629;border-radius:13px;padding:15px;margin:10px 0}
+    .item-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+    .draft{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;color:#e2e9fa;font-size:14px;margin:10px 0 14px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}.tag{font-size:11px;padding:4px 8px;border-radius:99px;background:#202e4a;color:#c7d4ef}
+    .empty{color:#8292b0;text-align:center;padding:22px;font-size:13px}
+    footer{font-size:11px;color:#6f7f9e;line-height:1.6;margin:18px 2px}
+    @media(max-width:520px){main{padding:18px 12px 36px}.row button{width:100%}.actions button{flex:1}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Réponses WhatsApp</h1><div class="sub">Directeur IA · Validation avant chaque envoi</div></div>
+    <span class="tag" id="state">Déconnecté</span>
+  </header>
+  <section class="panel">
+    <div class="row">
+      <div class="field"><label for="token">Jeton Bearer d'un approbateur autorisé</label><input id="token" type="password" autocomplete="off" placeholder="Jeton d'accès"></div>
+      <button id="connect">Se connecter</button><button id="refresh" class="secondary" disabled>Actualiser</button>
+    </div>
+    <div class="notice" id="notice">Le jeton reste en mémoire uniquement et n'est pas enregistré dans le navigateur.</div>
+  </section>
+  <section class="panel">
+    <div class="item-top"><h2>Brouillons reçus</h2><span class="muted" id="inbox-count">—</span></div>
+    <div id="inbox"><div class="empty">Connecte-toi pour charger les brouillons.</div></div>
+  </section>
+  <section class="panel">
+    <div class="item-top"><h2>À valider</h2><span class="muted" id="pending-count">—</span></div>
+    <div id="pending"><div class="empty">Aucune donnée chargée.</div></div>
+  </section>
+  <footer>
+    Aucun envoi automatique. Le bouton « Approuver » ne transmet rien. Il faut ensuite appuyer séparément sur « Envoyer maintenant ».
+    Le destinataire est imposé côté serveur et ne peut pas être modifié ici. En cas de résultat réseau incertain, le système bloque tout renvoi automatique.
+    Utilise uniquement cette interface derrière HTTPS. Déconnecte-toi et ferme la page sur un appareil partagé.
+  </footer>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let bearer = "";
+  const notice = (text, kind="") => { $("notice").textContent=text; $("notice").className="notice "+kind; };
+  async function api(path, method="GET", body) {
+    const headers={Authorization:"Bearer "+bearer,Accept:"application/json"};
+    const options={method,headers,cache:"no-store"};
+    if(body!==undefined){headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
+    const response=await fetch(path,options);
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error || "Erreur API "+response.status);
+    return data;
+  }
+  function el(tag, cls, text) {
+    const node=document.createElement(tag);
+    if(cls) node.className=cls;
+    if(text!==undefined) node.textContent=String(text);
+    return node;
+  }
+  async function refresh() {
+    if(!bearer) return;
+    $("refresh").disabled=true;
+    notice("Chargement des brouillons…");
+    try {
+      const [inboxData,pendingData]=await Promise.all([
+        api("/v1/whatsapp/inbox/processed"),
+        api("/v1/whatsapp/replies/pending")
+      ]);
+      renderInbox(inboxData.messages||[]);
+      renderPending(pendingData.replies||[]);
+      $("state").textContent="Connecté";
+      $("state").style.color="#89dfba";
+      notice("Données actualisées. Aucun message n'a été envoyé.","ok");
+    } catch(error) {
+      notice(error.message||"Erreur de connexion.","error");
+      $("state").textContent="Erreur";
+    } finally { $("refresh").disabled=false; }
+  }
+  function renderInbox(items) {
+    $("inbox").replaceChildren();
+    $("inbox-count").textContent=items.length+" brouillon(s)";
+    if(!items.length){$("inbox").append(el("div","empty","Aucun nouveau brouillon à préparer."));return;}
+    for(const item of items) {
+      const card=el("article","item");
+      const top=el("div","item-top");
+      top.append(el("span","tag","Reçu · "+(item.received_at||"")));
+      card.append(top,el("div","draft",item.draft));
+      const actions=el("div","actions");
+      const button=el("button","","Préparer pour validation");
+      button.addEventListener("click",async()=>{
+        button.disabled=true;
+        try{await api("/v1/whatsapp/replies/from-inbox/"+encodeURIComponent(item.message_id),"POST",{});await refresh();}
+        catch(error){notice(error.message||"Impossible de préparer ce brouillon.","error");button.disabled=false;}
+      });
+      actions.append(button);card.append(actions);$("inbox").append(card);
+    }
+  }
+  function renderPending(items) {
+    $("pending").replaceChildren();
+    $("pending-count").textContent=items.length+" demande(s)";
+    if(!items.length){$("pending").append(el("div","empty","Aucune réponse en attente de validation."));return;}
+    for(const item of items) {
+      const card=el("article","item");
+      const top=el("div","item-top");
+      top.append(el("span","tag","Destinataire · "+item.recipient),el("span","tag","Expire · "+item.expires_at));
+      card.append(top,el("div","draft",item.message));
+      const actions=el("div","actions");
+      if(item.status==="pending") {
+        const approve=el("button","","Approuver");
+        approve.addEventListener("click",async()=>{approve.disabled=true;try{await api("/v1/whatsapp/replies/"+encodeURIComponent(item.reply_id)+"/decision","POST",{decision:"approved"});await refresh();}catch(e){notice(e.message,"error");approve.disabled=false;}});
+        const reject=el("button","danger","Refuser");
+        reject.addEventListener("click",async()=>{reject.disabled=true;try{await api("/v1/whatsapp/replies/"+encodeURIComponent(item.reply_id)+"/decision","POST",{decision:"rejected"});await refresh();}catch(e){notice(e.message,"error");reject.disabled=false;}});
+        actions.append(approve,reject);
+      } else if(item.status==="approved") {
+        const send=el("button","","Envoyer maintenant");
+        send.addEventListener("click",async()=>{if(!confirm("Envoyer exactement ce texte au numéro propriétaire affiché ?"))return;send.disabled=true;try{await api("/v1/whatsapp/replies/"+encodeURIComponent(item.reply_id)+"/dispatch","POST",{});await refresh();}catch(e){notice(e.message,"error");send.disabled=false;}});
+        actions.append(send);
+      }
+      card.append(actions);$("pending").append(card);
+    }
+  }
+  $("connect").addEventListener("click",()=>{bearer=$("token").value.trim();refresh();});
+  $("refresh").addEventListener("click",refresh);
+  $("token").addEventListener("keydown",event=>{if(event.key==="Enter")$("connect").click();});
+})();
+</script>
+</body>
+</html>
