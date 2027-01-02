@@ -264,3 +264,25 @@ def test_approved_replies_are_listed_separately_for_dispatch(tmp_path):
     assert status.startswith("200")
     assert result["replies"][0]["reply_id"] == reply_id
     assert sender.calls == []
+
+
+def test_review_page_is_served_without_exposing_api_data(tmp_path):
+    api, _, _, _ = make_api(tmp_path)
+    environ = {
+        "REQUEST_METHOD": "GET",
+        "PATH_INFO": "/",
+        "CONTENT_LENGTH": "0",
+        "wsgi.input": io.BytesIO(b""),
+    }
+    captured = {}
+
+    def start_response(status, headers):
+        captured["status"] = status
+        captured["headers"] = dict(headers)
+
+    body = b"".join(api(environ, start_response)).decode("utf-8")
+    assert captured["status"].startswith("200")
+    assert captured["headers"]["X-Frame-Options"] == "DENY"
+    assert "Content-Security-Policy" in captured["headers"]
+    assert "Validation avant chaque envoi" in body
+    assert "localStorage" not in body
