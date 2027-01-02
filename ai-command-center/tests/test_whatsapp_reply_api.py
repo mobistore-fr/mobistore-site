@@ -217,3 +217,50 @@ def test_inbox_promotion_rejects_unprocessed_or_foreign_messages(tmp_path):
     )
     assert status.startswith("404")
     assert sender.calls == []
+
+
+def test_processed_inbox_list_and_promotion_are_idempotent(tmp_path):
+    api, owner, requester, sender = make_api(tmp_path)
+    api.inbox.save_message(
+        message_id="wamid.idempotent",
+        sender="33612345678",
+        message_text="Question",
+    )
+    claimed = api.inbox.claim_next()
+    api.inbox.finish_message(claimed["id"], result="Brouillon unique")
+
+    status, listed = call(api, "GET", "/v1/whatsapp/inbox/processed", owner)
+    assert status.startswith("200")
+    assert listed["messages"][0]["message_id"] == "wamid.idempotent"
+
+    status, first = call(
+        api, "POST", "/v1/whatsapp/replies/from-inbox/wamid.idempotent",
+        requester, {},
+    )
+    assert status.startswith("201")
+    status, second = call(
+        api, "POST", "/v1/whatsapp/replies/from-inbox/wamid.idempotent",
+        requester, {},
+    )
+    assert status.startswith("200")
+    assert second["reply"]["reply_id"] == first["reply"]["reply_id"]
+
+    status, listed_after = call(api, "GET", "/v1/whatsapp/inbox/processed", owner)
+    assert status.startswith("200")
+    assert listed_after["messages"] == []
+    assert sender.calls == []
+
+
+def test_approved_replies_are_listed_separately_for_dispatch(tmp_path):
+    api, owner, requester, sender = make_api(tmp_path)
+    _, created = call(
+        api, "POST", "/v1/whatsapp/replies", requester,
+        {"message": "À envoyer"},
+    )
+    reply_id = created["reply"]["reply_id"]
+    call(api, "POST", f"/v1/whatsapp/replies/{reply_id}/decision", owner, {"decision": "approved"})
+
+    status, result = call(api, "GET", "/v1/whatsapp/replies/approved", owner)
+    assert status.startswith("200")
+    assert result["replies"][0]["reply_id"] == reply_id
+    assert sender.calls == []
