@@ -37,6 +37,7 @@ class WhatsAppReplyApprovalService:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS whatsapp_reply_approvals (
                     reply_id TEXT PRIMARY KEY,
+                    source_message_id TEXT UNIQUE,
                     recipient TEXT NOT NULL,
                     message TEXT NOT NULL,
                     content_hash TEXT NOT NULL,
@@ -49,6 +50,10 @@ class WhatsAppReplyApprovalService:
                 )
             """)
             db.execute("CREATE INDEX IF NOT EXISTS idx_whatsapp_reply_status ON whatsapp_reply_approvals(status, expires_at)")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(whatsapp_reply_approvals)")}
+            if "source_message_id" not in columns:
+                db.execute("ALTER TABLE whatsapp_reply_approvals ADD COLUMN source_message_id TEXT")
+                db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_whatsapp_reply_source ON whatsapp_reply_approvals(source_message_id)")
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
@@ -67,18 +72,20 @@ class WhatsAppReplyApprovalService:
     def _hash(recipient: str, message: str) -> str:
         return hashlib.sha256((recipient + "\\0" + message).encode("utf-8")).hexdigest()
 
-    def prepare(self, *, recipient: str, message: str, ttl_seconds: int = 900) -> dict[str, Any]:
+    def prepare(self, *, recipient: str, message: str, ttl_seconds: int = 900, source_message_id: str | None = None) -> dict[str, Any]:
         self._validate(recipient, message)
         if not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool) or not 30 <= ttl_seconds <= 86400:
             raise ValueError("ttl_seconds must be between 30 and 86400")
+        if source_message_id is not None and (not isinstance(source_message_id, str) or not source_message_id.strip() or len(source_message_id) > 256):
+            raise ValueError("source_message_id must be a non-empty string of at most 256 characters")
         now = datetime.now(timezone.utc)
         reply_id = str(uuid.uuid4())
         with self._connect() as db:
             db.execute(
                 """INSERT INTO whatsapp_reply_approvals
-                   (reply_id, recipient, message, content_hash, status, created_at, expires_at)
-                   VALUES (?, ?, ?, ?, 'pending', ?, ?)""",
-                (reply_id, recipient, message, self._hash(recipient, message),
+                   (reply_id, source_message_id, recipient, message, content_hash, status, created_at, expires_at)
+                   VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (reply_id, source_message_id, recipient, message, self._hash(recipient, message),
                  now.isoformat(), (now + timedelta(seconds=ttl_seconds)).isoformat()),
             )
         return self.get(reply_id)
@@ -179,6 +186,17 @@ class WhatsAppReplyApprovalService:
                 (limit,),
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def get_by_source_message_id(self, source_message_id: str) -> dict[str, Any] | None:
+        if not isinstance(source_message_id, str) or not source_message_id.strip() or len(source_message_id) > 256:
+            raise ValueError("source_message_id must be a non-empty string of at most 256 characters")
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            row = db.execute(
+                "SELECT * FROM whatsapp_reply_approvals WHERE source_message_id=?",
+                (source_message_id,),
+            ).fetchone()
+            return dict(row) if row is not None else None
 
     def get(self, reply_id: str) -> dict[str, Any] | None:
         with self._connect() as db:
