@@ -8,8 +8,8 @@ Permettre au propriétaire d'écrire depuis son WhatsApp personnel à un numéro
 
 - Réception : le webhook valide le challenge Meta et la signature, filtre l'expéditeur autorisé et enregistre les messages dans SQLite avec déduplication.
 - Génération : le worker réclame les messages et demande une réponse au rôle Directeur via le fournisseur configuré.
-- Sortie : un client WhatsApp Cloud API existe, mais il n'est pas raccordé au worker de génération.
-- Sécurité : le worker reste strictement en mode brouillon. L'envoi doit passer par un circuit distinct d'approbation explicite et d'action authentifiée ; aucune variable d'environnement ne peut activer un envoi automatique.
+- Sortie : une API WhatsApp distincte, authentifiée, est raccordée au service d'approbation ; elle n'envoie qu'après une décision explicite et une requête de dispatch distincte.
+- Sécurité : le worker reste strictement en mode brouillon. Le destinataire est imposé côté serveur ; les envois ambigus sont marqués `uncertain` et ne sont jamais relancés automatiquement.
 - Modèle : Ollama est pris en charge. Pour cette option, un ordinateur Windows avec Ollama doit être allumé et joignable par le serveur/worker. Le téléphone iPhone sert à converser, pas à héberger le modèle.
 - Infrastructure : aucun compte Meta, numéro dédié, secret, URL HTTPS publique ni hébergement permanent n'est provisionné par le dépôt.
 
@@ -30,7 +30,12 @@ Webhook :
 - `WHATSAPP_ALLOWED_SENDER` : numéro personnel autorisé, format international sans `+`.
 - `WHATSAPP_INBOX_DATABASE`
 
-Envoi sortant :
+Envoi sortant (API séparée) :
+- `WHATSAPP_ACCESS_TOKEN`
+- `WHATSAPP_PHONE_NUMBER_ID`
+- `WHATSAPP_GRAPH_API_VERSION`
+- `COMMAND_CENTER_API_TOKENS_JSON`
+- `COMMAND_CENTER_APPROVER_IDS_JSON`
 
 Modèle :
 - `COMMAND_CENTER_MODEL_PROVIDER=ollama`
@@ -48,7 +53,7 @@ Aucun secret ne doit être ajouté au dépôt, à une capture d'écran, à un me
 5. Configurer les secrets uniquement sur l'hôte.
 6. Tester la réception avec le numéro personnel autorisé et vérifier la déduplication.
 7. Tester la génération et lire le brouillon enregistré.
-8. Raccorder le service d'approbation WhatsApp à une interface authentifiée ; cette étape est nécessaire avant tout envoi.
+8. Déployer l'API d'approbation `whatsapp-replies` derrière HTTPS, configurer les jetons Bearer et vérifier les rôles approbateurs.
 9. Vérifier les règles Meta en vigueur, la fenêtre de service client, les éventuels modèles de message requis, les coûts et les mécanismes anti-boucle/anti-duplication.
 10. Ne jamais activer d'envoi automatique depuis le worker ; chaque envoi doit être déclenché séparément après approbation explicite du contenu et du destinataire.
 
@@ -65,4 +70,4 @@ Aucun secret ne doit être ajouté au dépôt, à une capture d'écran, à un me
 
 ## Blocage actuel
 
-Le dépôt contient les composants logiciels de réception et de génération de brouillons, ainsi qu'un service isolé d'approbation/envoi explicite. Ce service n'est pas encore raccordé à une interface authentifiée. La connexion réelle ne peut pas être activée tant que les ressources externes ci-dessus ne sont pas configurées. Le code seul ne crée pas de numéro WhatsApp, de compte Meta, de serveur public HTTPS ni de disponibilité 24 h/24. Aucun déploiement ni message réel n'est effectué par cette checklist.
+Le dépôt contient les composants logiciels de réception, de génération de brouillons et l'API authentifiée d'approbation/envoi explicite. Aucun déploiement n'est effectué et aucun secret Meta, compte Meta, numéro dédié, URL HTTPS publique ou hébergement permanent n'est provisionné. La connexion réelle reste bloquée par ces prérequis externes. Le code seul ne crée pas de numéro WhatsApp, de compte Meta, de serveur public HTTPS ni de disponibilité 24 h/24. Aucun déploiement ni message réel n'est effectué par cette checklist.
