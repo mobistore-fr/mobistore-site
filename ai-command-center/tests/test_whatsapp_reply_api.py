@@ -201,6 +201,9 @@ def test_inbox_promotion_rejects_unprocessed_or_foreign_messages(tmp_path):
     )
     assert status.startswith("409")
 
+    pending_claim = api.inbox.claim_next()
+    api.inbox.finish_message(pending_claim["id"], result="Brouillon du propriétaire")
+
     api.inbox.save_message(
         message_id="wamid.foreign",
         sender="33999999999",
