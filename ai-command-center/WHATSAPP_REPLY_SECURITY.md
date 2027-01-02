@@ -40,12 +40,17 @@ envoi réseau.
 
 ## État actuel et limite
 
-Le dépôt contient le webhook, le worker de génération de brouillons, le client
-d'envoi explicite et le service d'approbation des missions. Cependant, le
-service d'approbation actuel ne permet volontairement pas l'exécution, et il
-n'existe pas encore de liaison durable entre une approbation et un brouillon
-WhatsApp. Aucun message réel ne peut donc être considéré comme prêt à être
-envoyé automatiquement.
+Le dépôt contient désormais `whatsapp_reply_approvals.py`, un service distinct
+qui lie l'approbation au destinataire et au texte exact, réserve atomiquement
+l'envoi et classe les erreurs réseau ambiguës en `uncertain` afin d'interdire
+un nouvel envoi automatique. Des tests avec expéditeur simulé couvrent
+l'approbation explicite, le refus, les identités non autorisées, les doubles
+envois et les erreurs ambiguës.
+
+Ce service n'est pas encore raccordé à une interface authentifiée ni au worker
+WhatsApp. Il n'est donc pas activé et aucun message réel n'est prêt à être
+envoyé automatiquement. Le service d'approbation générique des missions reste
+inchangé et ne permet toujours pas l'exécution.
 
 Cette séparation est intentionnelle : il faut construire et tester un workflow
 d'approbation propre aux réponses WhatsApp plutôt que de détourner l'approbation
