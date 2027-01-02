@@ -123,3 +123,21 @@ def test_interrupted_sending_is_reconciled_to_uncertain(tmp_path):
 
     assert service.reconcile_stale_sending(older_than_seconds=120) == 1
     assert service.get(draft["reply_id"])["status"] == "uncertain"
+
+
+def test_source_message_id_is_unique_across_reply_approvals(tmp_path):
+    import sqlite3
+
+    service = make_service(tmp_path)
+    first = service.prepare(
+        recipient="33612345678",
+        message="Brouillon initial",
+        source_message_id="wamid.unique-source",
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+        service.prepare(
+            recipient="33612345678",
+            message="Brouillon dupliqué",
+            source_message_id="wamid.unique-source",
+        )
+    assert service.get_by_source_message_id("wamid.unique-source")["reply_id"] == first["reply_id"]
