@@ -13,7 +13,7 @@ from typing import TextIO
 
 from .agent_runtime import AgentRuntime
 from .model_gateway import ModelGateway
-from .openai_provider import OpenAIResponsesProvider
+from .model_providers import model_provider_from_environment
 from .whatsapp_processor import WhatsAppMessageProcessor
 from .whatsapp_webhook import WhatsAppInbox
 
@@ -22,10 +22,10 @@ def build_processor_from_environment() -> tuple[WhatsAppInbox, WhatsAppMessagePr
     database = os.environ.get("WHATSAPP_INBOX_DATABASE", "data/command_center.sqlite3")
     inbox = WhatsAppInbox(database)
     try:
-        provider = OpenAIResponsesProvider()
+        provider = model_provider_from_environment()
     except ValueError as exc:
         raise RuntimeError(
-            "OPENAI_API_KEY and OPENAI_MODEL must be configured before starting the WhatsApp Director worker"
+            "Configure the selected model provider; for free local inference use Ollama with OLLAMA_MODEL and a running local server"
         ) from exc
     processor = WhatsAppMessageProcessor(inbox, AgentRuntime(ModelGateway(provider)))
     return inbox, processor
