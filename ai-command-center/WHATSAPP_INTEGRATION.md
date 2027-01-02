@@ -93,10 +93,11 @@ Routes :
 - `POST /v1/whatsapp/replies/{reply_id}/dispatch` : déclencher un envoi approuvé.
 - `GET /v1/whatsapp/replies/{reply_id}` : consulter un brouillon (approbateurs).
 
-Le service est disponible via le profil Docker `whatsapp-replies` sur
-`127.0.0.1:8093`. Les identifiants sortants Meta sont uniquement fournis au
+Le service est disponible via le profil Docker unifié `whatsapp-stack`. Le proxy Caddy écoute uniquement sur `127.0.0.1:8088`, route `/webhooks/whatsapp` vers le webhook et le reste vers l'interface d'approbation. Les identifiants sortants Meta sont uniquement fournis au
 service API, jamais au worker de génération. L'approbation porte sur le
 destinataire et le contenu exact. Une erreur ou interruption après le début
 d'un envoi produit un état `uncertain` ; aucun renvoi automatique n'est permis.
 
 Contrat : [openapi/whatsapp-reply-api.yaml](openapi/whatsapp-reply-api.yaml).
+
+Guide Windows : [WHATSAPP_WINDOWS_SETUP.md](WHATSAPP_WINDOWS_SETUP.md). Pour un premier test sans domaine, un Cloudflare Quick Tunnel peut exposer `http://localhost:8088`, mais son URL est temporaire et n'offre aucune garantie de disponibilité ; utiliser un tunnel nommé pour une URL durable.
