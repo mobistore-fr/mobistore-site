@@ -34,8 +34,8 @@ envoi réseau.
   écriture locale) doivent passer en réconciliation manuelle, jamais en
   renvoi automatique : l'API distante peut avoir accepté le message.
 - Le worker de génération ne doit pas posséder de chemin d'envoi automatique.
-- Le mode envoi doit rester désactivé par défaut et ne doit pas être activé
-  par une variable d'environnement seule.
+- Le mode envoi n'est accessible que par une route API authentifiée, distincte
+  de la génération ; aucun paramètre d'environnement ne déclenche un envoi.
 - Les secrets Meta restent uniquement dans l'environnement serveur.
 
 ## État actuel et limite
@@ -47,18 +47,22 @@ un nouvel envoi automatique. Des tests avec expéditeur simulé couvrent
 l'approbation explicite, le refus, les identités non autorisées, les doubles
 envois et les erreurs ambiguës.
 
-Ce service n'est pas encore raccordé à une interface authentifiée ni au worker
-WhatsApp. Il n'est donc pas activé et aucun message réel n'est prêt à être
-envoyé automatiquement. Le service d'approbation générique des missions reste
-inchangé et ne permet toujours pas l'exécution.
+Le service est maintenant raccordé à une API WSGI distincte,
+`whatsapp_reply_api.py`, protégée par les empreintes de jetons Bearer et une
+liste serveur d'approbateurs. Le destinataire est imposé par
+`WHATSAPP_ALLOWED_SENDER` ; le client ne peut pas en choisir un autre.
+L'API expose la création du brouillon, la liste des brouillons en attente, la
+décision explicite, puis une route d'envoi distincte. Le worker de génération
+reste strictement incapable d'envoyer.
 
-Cette séparation est intentionnelle : il faut construire et tester un workflow
-d'approbation propre aux réponses WhatsApp plutôt que de détourner l'approbation
-générique des missions.
+Le profil Docker `whatsapp-replies` expose le service uniquement sur
+`127.0.0.1:8093`. Il n'est pas activé par défaut. Les tests utilisent un
+expéditeur simulé et ne transmettent aucun message réel. La configuration Meta
+et l'hébergement public HTTPS restent à réaliser.
 
 ## Validation
 
-Les tests de sécurité doivent vérifier au minimum qu'une approbation générique
-ne déclenche jamais le client réseau, qu'un brouillon modifié ne peut pas être
-envoyé avec une ancienne approbation, qu'un destinataire différent est rejeté,
-et qu'un envoi ambigu n'est jamais réessayé automatiquement.
+Les tests de sécurité couvrent l'authentification, la restriction des routes
+aux approbateurs, l'impossibilité de choisir un destinataire depuis le client,
+l'approbation avant envoi, le caractère unique de l'envoi et le blocage des
+renvois après un résultat réseau ambigu.
